@@ -24,7 +24,7 @@ void upgrade_all(const RawSubchunkLayer& layer) {
         limits.max_tags = 1u << 16;
         auto doc = io::nbt::NbtDocument::parse(entry, Endian::Little, limits);
         if (!doc || !doc->root().is(io::nbt::TagType::Compound)) continue;
-        if (const auto st = up->from_entry(doc->root().entries())) (void)st->properties();
+        for (const auto& st : up->from_entry(doc->root().entries())) (void)st.properties();
     }
 }
 
