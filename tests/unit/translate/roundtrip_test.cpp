@@ -6,6 +6,7 @@
 
 #include <bridger/formats/structure_file.hpp>
 #include <bridger/io/nbt/nbt_view.hpp>
+#include <bridger/io/nbt/nbt_writer.hpp>
 #include <bridger/translate/mapping_data.hpp>
 #include <bridger/translate/translator.hpp>
 
@@ -13,6 +14,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <map>
+#include <vector>
 
 using namespace bridger;
 
@@ -149,4 +151,57 @@ TEST_CASE("Java -> Bedrock -> Java preserves every representable block state", "
         CHECK(it->second->id == be.id);
         CHECK(items_of(*it->second) == items_of(be));
     }
+}
+
+TEST_CASE("State that Bedrock keeps in block entities comes back", "[translate][roundtrip]") {
+    const std::vector<const char*> states{
+        "minecraft:red_shulker_box[facing=west]",
+        "minecraft:shulker_box[facing=down]",
+        "minecraft:note_block[instrument=harp,note=17,powered=false]",
+        "minecraft:chest[facing=north,type=left,waterlogged=false]",
+        "minecraft:chest[facing=north,type=right,waterlogged=false]",
+        "minecraft:waxed_exposed_copper_chest[facing=north,type=left,waterlogged=false]",
+        "minecraft:waxed_exposed_copper_chest[facing=north,type=right,waterlogged=false]",
+    };
+    Structure java = java_structure({static_cast<u32>(states.size()), 1, 1});
+    for (usize i = 0; i < states.size(); ++i) put(java, {static_cast<i32>(i), 0, 0}, states[i]);
+    translate::ConversionReport report;
+    const Structure back = round_trip(java, report);
+    for (usize i = 0; i < states.size(); ++i) CHECK(at(back, {static_cast<i32>(i), 0, 0}) == states[i]);
+    CHECK(report.exact());
+}
+
+TEST_CASE("A lectern and a jukebox show what they hold", "[translate][roundtrip]") {
+    Structure java = java_structure({4, 1, 1});
+    const auto holder = [&](i32 x, const char* state, const char* id, const char* key, const char* item) {
+        put(java, {x, 0, 0}, state);
+        io::nbt::NbtWriter w(Endian::Big);
+        w.begin_root_compound();
+        if (item) {
+            w.begin_compound(key);
+            w.write_string("id", item);
+            w.write_int("count", 1);
+            w.end_compound();
+        }
+        w.end_compound();
+        java.block_entities.push_back({{x, 0, 0}, id, RawNbt{std::move(w).finish().value(), Endian::Big}});
+    };
+    holder(0, "minecraft:lectern[facing=north,has_book=true,powered=false]", "minecraft:lectern", "Book", "minecraft:written_book");
+    holder(1, "minecraft:lectern[facing=north,has_book=false,powered=false]", "minecraft:lectern", "Book", nullptr);
+    holder(2, "minecraft:jukebox[has_record=true,playlist_mode=false]", "minecraft:jukebox", "RecordItem", "minecraft:music_disc_cat");
+    holder(3, "minecraft:jukebox[has_record=false,playlist_mode=false]", "minecraft:jukebox", "RecordItem", nullptr);
+    translate::ConversionReport report;
+    const Structure back = round_trip(java, report);
+    for (i32 x = 0; x < 4; ++x) CHECK(at(back, {x, 0, 0}) == at(java, {x, 0, 0}));
+}
+
+TEST_CASE("Natural leaves do not decay after Bedrock -> Java", "[translate][roundtrip]") {
+    Structure java = java_structure({2, 1, 1});
+    put(java, {0, 0, 0}, "minecraft:oak_leaves[distance=3,persistent=false,waterlogged=false]");
+    put(java, {1, 0, 0}, "minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]");
+    translate::ConversionReport report;
+    const Structure back = round_trip(java, report);
+    // Java removes non-persistent leaves whose distance is 7; Bedrock does not store it.
+    CHECK(at(back, {0, 0, 0}) == "minecraft:oak_leaves[distance=1,persistent=false,waterlogged=false]");
+    CHECK(at(back, {1, 0, 0}) == "minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]");
 }

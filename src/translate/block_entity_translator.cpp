@@ -33,7 +33,15 @@ std::optional<i8> bed_color(std::string_view block_id) {
     return std::nullopt;
 }
 
-bool is_chest(std::string_view id) { return id == "minecraft:chest" || id == "minecraft:trapped_chest"; }
+using tables::is_chest;
+
+bool is_shulker_box(std::string_view id) { return id.ends_with("shulker_box"); }
+
+// A Bedrock shulker box keeps its facing in the block entity.
+void write_shulker_facing(NbtWriter& w, const BlockState& state) {
+    const auto it = std::find(tables::kFacings.begin(), tables::kFacings.end(), state.property("facing").value_or("up"));
+    w.write_byte("facing", it == tables::kFacings.end() ? i8{1} : static_cast<i8>(it - tables::kFacings.begin()));
+}
 
 // Block entities written with their id only (Bedrock ids as in Chunker's handler list).
 std::optional<std::string_view> simple_marker(std::string_view java_id) {
@@ -289,7 +297,7 @@ bool write_flower_pot(NbtWriter& w, const BlockState& state, const MappingData& 
 } // namespace
 
 bool is_context_dependent(std::string_view id) noexcept {
-    return is_chest(id) || bed_color(id).has_value() || banner_color(id).has_value() || skull_type(id).has_value() ||
+    return is_chest(id) || is_shulker_box(id) || id == "minecraft:note_block" || bed_color(id).has_value() || banner_color(id).has_value() || skull_type(id).has_value() ||
            id == "minecraft:flower_pot" || id.starts_with("minecraft:potted_");
 }
 
@@ -321,6 +329,7 @@ std::optional<BlockEntity> translate_block_entity(const BlockEntity& java, JavaS
         detail::write_items(w, "Items", c.find("Items"), m, report, java.pos);
         write_custom_name(w, c, report, java.pos);
         if (out.id == "Chest") write_pairing(w, *state, java.pos);
+        if (out.id == "ShulkerBox") write_shulker_facing(w, *state);
         write_loot_table(w, c, report, java.pos);
         // Furnaces (Chunker BedrockFurnaceBlockEntityHandler): Java lit_time_remaining / cooking_time_spent /
         // lit_total_time (1.21.4+) or BurnTime / CookTime / CookTimeTotal -> Bedrock BurnTime / CookTime / BurnDuration.
@@ -530,6 +539,18 @@ std::optional<BlockEntity> synthesize_block_entity(BlockPos pos, JavaStateId jav
         w.begin_list("Items", TagType::End, 0);
         w.end_list();
         write_pairing(w, *state, pos);
+    } else if (is_shulker_box(state->id())) {
+        out.id = "ShulkerBox";
+        w.write_string("id", out.id);
+        w.begin_list("Items", TagType::End, 0);
+        w.end_list();
+        write_shulker_facing(w, *state);
+    } else if (state->id() == "minecraft:note_block") {
+        // Chunker BedrockNoteBlockBlockEntityHandler: Bedrock keeps the pitch in a block entity, Java in the state.
+        out.id = "Music";
+        w.write_string("id", out.id);
+        const auto note = state->property("note");
+        w.write_byte("note", note ? static_cast<i8>(std::stoi(std::string(*note))) : i8{0});
     } else if (banner_color(state->id())) {
         out.id = "Banner";
         w.write_string("id", out.id);

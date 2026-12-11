@@ -241,6 +241,12 @@ Stored per chunk under tag `0x31` as concatenated little-endian NBT roots [1]. E
 
 Anything else is reported as an unmapped block entity (the block itself is still placed).
 
+- **State kept in block entities:** Bedrock stores the facing of a shulker box as the Byte `facing` (0 down, 1 up, 2 north,
+  3 south, 4 west, 5 east) of its `ShulkerBox`, and the pitch of a note block as the Byte `note` (0–24) of a `Music` block
+  entity (Chunker `BedrockShulkerBoxBlockEntityHandler`, `BedrockNoteBlockBlockEntityHandler`). Java has both in the block
+  state, and repeats there (`has_book`, `has_record`) what a lectern or jukebox holds.
+- **Leaves:** Bedrock does not store the distance to a log. Java removes non-persistent leaves with `distance=7` on random
+  ticks, so they are written with `distance=1`; Java recalculates it when a neighbour changes.
 - **Double chests:** Bedrock pairs chests through `pairx`/`pairz` (absolute) and `pairlead` (Byte 1 on one half).
   The partner position comes from the Java `facing` and `type`: facing east → left half's partner at z+1, west →
   z−1, south → x−1, north → x+1 (the right half the opposite) [6]. Bridger sets `pairlead` on the **right** half.

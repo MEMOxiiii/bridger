@@ -33,7 +33,7 @@ namespace {
 
 constexpr JavaStateId kNone = UINT32_MAX;
 
-enum class Rule : u8 { None, Fence, NetherFence, Pane, Stairs, Chest, Bed, Banner, Skull, Pot };
+enum class Rule : u8 { None, Fence, NetherFence, Pane, Stairs, Chest, Bed, Banner, Skull, Pot, Shulker, Note, Lectern, Jukebox };
 
 bool ends_with(std::string_view s, std::string_view suffix) { return s.ends_with(suffix); }
 
@@ -42,7 +42,11 @@ Rule rule_of(std::string_view name) {
     if (ends_with(name, "_fence")) return Rule::Fence;
     if (ends_with(name, "_pane") || name == "minecraft:iron_bars") return Rule::Pane;
     if (ends_with(name, "_stairs")) return Rule::Stairs;
-    if (name == "minecraft:chest" || name == "minecraft:trapped_chest") return Rule::Chest;
+    if (tables::is_chest(name)) return Rule::Chest;
+    if (ends_with(name, "shulker_box")) return Rule::Shulker;
+    if (name == "minecraft:note_block") return Rule::Note;
+    if (name == "minecraft:lectern") return Rule::Lectern;
+    if (name == "minecraft:jukebox") return Rule::Jukebox;
     if (ends_with(name, "_bed")) return Rule::Bed;
     if (ends_with(name, "_banner")) return Rule::Banner;
     for (const tables::Skull& s : tables::kSkulls)
@@ -160,7 +164,13 @@ Result<Structure> translate_to_java(const Structure& bedrock, const MappingData&
             r.java = *n;
             r.lossy = true;
         }
-        if (r.java != kNone) r.rule = rule_of(m.java_block_name(r.java));
+        if (r.java != kNone) {
+            r.rule = rule_of(m.java_block_name(r.java));
+            // Bedrock does not store how far leaves are from a log, and Java removes non-persistent leaves at distance 7.
+            // Java recalculates the distance when a neighbour changes, so leaves really cut off still decay.
+            if (ends_with(m.java_block_name(r.java), "_leaves") && m.property(r.java, "persistent") == "false")
+                r.java = m.with_property(r.java, "distance", "1").value_or(r.java);
+        }
         rev_cache[b] = r;
         return r;
     };
@@ -397,6 +407,29 @@ Result<Structure> translate_to_java(const Structure& bedrock, const MappingData&
             if (const auto r = m.find_java_state(BlockState("minecraft:potted_" + p, {}))) return *r;
             report.add(IssueKind::LossyBlock, "flower pot plant " + std::string(*plant) + " not converted", pos);
             return j;
+        }
+        case Rule::Shulker: {
+            const auto doc = be_doc(pos);
+            const auto facing = doc ? doc->root().entries().find("facing").as_byte() : std::nullopt;
+            if (facing && *facing >= 0 && static_cast<usize>(*facing) < tables::kFacings.size())
+                return set_prop(j, "facing", tables::kFacings[static_cast<usize>(*facing)]);
+            return j;
+        }
+        case Rule::Note: {
+            const auto doc = be_doc(pos);
+            const auto note = doc ? doc->root().entries().find("note").as_byte() : std::nullopt;
+            if (note && *note >= 0 && *note <= 24) return m.with_property(j, "note", std::to_string(*note)).value_or(j);
+            return j;
+        }
+        case Rule::Lectern:
+        case Rule::Jukebox: {
+            // Java repeats in the block state whether the block entity holds an item.
+            const auto doc = be_doc(pos);
+            if (!doc) return j;
+            const bool lectern = rule == Rule::Lectern;
+            const auto held = doc->root().entries().find(lectern ? "book" : "RecordItem").entries().find("Name").as_string();
+            if (!held || held->empty()) return j;
+            return lectern ? set_prop(j, "has_book", "true") : set_prop(j, "has_record", "true");
         }
         case Rule::None: return j;
         }

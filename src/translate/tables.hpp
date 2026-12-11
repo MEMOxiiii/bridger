@@ -130,6 +130,14 @@ inline constexpr std::array<Skull, 7> kSkulls{{{"minecraft:skeleton_skull", "min
                                               {"minecraft:dragon_head", "minecraft:dragon_wall_head", 5},
                                               {"minecraft:piglin_head", "minecraft:piglin_wall_head", 6}}};
 
+// Blocks that join into double chests.
+inline bool is_chest(std::string_view java_block) {
+    return java_block == "minecraft:chest" || java_block == "minecraft:trapped_chest" || java_block.ends_with("copper_chest");
+}
+
+// Java facing by the `facing` byte of a Bedrock shulker box (Chunker BedrockShulkerBoxBlockEntityHandler).
+inline constexpr std::array<std::string_view, 6> kFacings{"down", "up", "north", "south", "west", "east"};
+
 // Bedrock pairing of a Java double chest (GeyserMC DoubleChestBlockEntityTranslator): the
 // partner of a "left"/"right" chest facing `facing` is beside it.
 inline std::optional<BlockPos> chest_partner(std::string_view type, std::string_view facing, BlockPos pos) {

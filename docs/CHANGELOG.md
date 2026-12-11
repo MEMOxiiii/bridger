@@ -24,6 +24,9 @@ versions follow the release plan in `docs/release.md`.
 - Blocks of a `.mcstructure` or Bedrock world that Bridger does not know, or keeps only approximately, are now in the
   conversion report with their count and positions; the report used to say that everything was converted exactly. `bridger
   info` warns about them too.
+- Bedrock to Java: natural leaves arrived ready to decay, so trees of a converted world lost their leaves in the game.
+  Large copper chests became two single ones, and lecterns and jukeboxes did not show the book or disc they held.
+- Both directions: shulker boxes lost the way they face, and note blocks their pitch.
 
 ### Added
 

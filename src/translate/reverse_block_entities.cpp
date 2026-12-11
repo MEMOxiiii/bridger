@@ -313,6 +313,8 @@ std::optional<BlockEntity> translate_block_entity_to_java(const BlockEntity& bed
         write_java_sign_face(w, "front_text", c.find("FrontText"), report, bedrock.pos);
         write_java_sign_face(w, "back_text", c.find("BackText"), report, bedrock.pos);
         w.write_byte("is_waxed", c.find("IsWaxed").as_byte().value_or(0));
+    } else if (id == "Music") {
+        return std::nullopt; // the pitch of a note block is in the Java block state
     } else if (id == "FlowerPot") {
         return std::nullopt; // Java has no flower pot block entity: the plant is the block (context stage)
     } else {
