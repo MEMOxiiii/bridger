@@ -6,8 +6,8 @@
 #include <unordered_map>
 
 namespace bridger::embedded {
-extern const unsigned char brmap_java_26_3_bedrock_26_50[];
-extern const std::size_t brmap_java_26_3_bedrock_26_50_size;
+extern const unsigned char brmap_java_26_4_bedrock_26_70[];
+extern const std::size_t brmap_java_26_4_bedrock_26_70_size;
 } // namespace bridger::embedded
 
 namespace bridger::translate {
@@ -256,8 +256,8 @@ Result<const MappingData*> MappingData::embedded() {
     static std::once_flag once;
     static std::optional<Result<MappingData>> loaded;
     std::call_once(once, [] {
-        loaded.emplace(load(std::span<const u8>(embedded::brmap_java_26_3_bedrock_26_50,
-                                                 embedded::brmap_java_26_3_bedrock_26_50_size)));
+        loaded.emplace(load(std::span<const u8>(embedded::brmap_java_26_4_bedrock_26_70,
+                                                 embedded::brmap_java_26_4_bedrock_26_70_size)));
     });
     if (!*loaded) return tl::unexpected((*loaded).error());
     return &**loaded;
@@ -307,6 +307,28 @@ std::optional<BedrockStateIndex> MappingData::find_bedrock(std::string_view name
     const auto it = index_->bedrock_by_key.find(bedrock_key(name, props));
     if (it == index_->bedrock_by_key.end()) return std::nullopt;
     return it->second;
+}
+
+std::optional<BedrockStateIndex> MappingData::nearest_bedrock(std::string_view name,
+                                                             std::span<const BedrockProperty> props) const {
+    std::optional<BedrockStateIndex> best;
+    usize best_equal = 0;
+    for (BedrockStateIndex i = 0; i < bedrock_states_.size(); ++i) {
+        const BedrockState& s = bedrock_states_[i];
+        if (s.name != name) continue;
+        usize equal = 0;
+        for (const BedrockProperty& have : s.properties)
+            for (const BedrockProperty& want : props) {
+                const bool strings = have.type == NbtValueType::String;
+                if (have.key != want.key || strings != (want.type == NbtValueType::String)) continue;
+                if (strings ? have.str_value == want.str_value : have.int_value == want.int_value) ++equal;
+            }
+        if (!best || equal > best_equal) {
+            best = i;
+            best_equal = equal;
+        }
+    }
+    return best;
 }
 
 std::optional<ItemMapping> MappingData::find_item(std::string_view java_item) const {

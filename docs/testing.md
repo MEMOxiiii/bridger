@@ -177,6 +177,7 @@ Run `bridger-gui.exe` from the release zip on a machine with Minecraft Java 26.3
 | 18 | Same edition: a 26.3 Java world converted to a Java 1.19.4 world opens in 1.19.4 with cherry wood as birch and a crafter as a dropper with its items; a `.mcworld` converted to 1.20.0 and back to 26.50 opens with every block intact. ⚠ Bedrock "unknown" placeholder: a world with cherry planks written for 1.19.80 still shows cherry planks after the current Bedrock opens it (the kept block comes back). |
 | 20 | Entities and player: a Java world with item frames (one holding a map, one rotated), glow item frames and paintings of every size on all four walls converted to Bedrock: frames show their items at the same rotation, paintings hang on the same blocks; back to Java the same. The single-player player spawns where they were, with their inventory, armor and offhand. ⚠ |
 | 21 | Mobs (`--entities all`): a Java world with a named sheep of each colour, a baby cow, horses of several coats with saddles, a tamed wolf and cat of the world's player, villagers of several professions and biomes, a zombie with a sword and helmet, an armor stand with armor, dropped items, an axolotl, a parrot and a slime converted to Bedrock: every mob is there with its look, name and equipment, babies are babies, the pets sit and follow the player, villagers keep their job and biome (new trades), nothing despawns. The same world converted back to Java: the same mobs (pets untamed, as reported). ⚠ |
+| 22 | Java 26.4 and Bedrock 26.70: a structure with the new blocks (ice, snow and calcite stairs, slabs and walls, icicles hanging and standing, ice crystals, chiseled soulshale) and connected redstone wire, converted in both directions, looks the same; a world saved by Java 26.4, and an older world 26.4 has opened once, convert to Bedrock 26.70 with no missing chunks and the right biomes; a Bedrock 26.70 world converted to Java opens in 26.4 without a "corrupted" or upgrade error, keeps its blocks, and biome colours are right; the same for a `.mcworld` written for 26.70 opened in Bedrock 26.70. ⚠ |
 | 19 | Dimensions: a Java world with a built-up Nether and End converted to Bedrock: going through a Nether portal and the End portal reaches the converted builds (not new terrain), Nether biomes (crimson forest, soul sand valley) look right, nothing is missing below y 128 in the Nether. The `.mcworld` converted back to Java opens with the same Nether and End. ⚠ |
 
 ### Linux and macOS desktop app (ADR 0010)
@@ -210,6 +211,14 @@ app checklist above.
 | 2026-10-13 | `abd1860` (0.4.0 candidate, drawer UI) | 2, 3, 4, 5, 6, 7, 8 | **passed** | `.schem` → `.mcworld` through the UI with the Save dialog (file written, report shown); Cancel during a 7649-chunk world conversion left no output; fly mode with WASD/Esc (scancodes); map and slice on a real Java world; Bedrock `.mcworld` streamed; orbit/pan/zoom |
 | 2026-10-13 | `e970a88` (file page UI) | 1 (part) | **passed** | in the app: splash → home, and a file opens on its file page without starting the 3D view. Preview entry and Back to convert were checked in the browser build only (the app run was disturbed by a second instance) |
 | — | — | 9, 10, 11, 12, 13 and drag-and-drop | **open** | place-into-world hash check, report highlight on a file with issues, missing textures, reduced motion, multi-monitor DPI: to be run by the maintainer |
+
+### World saved by Java 26.4 (automated, 2026-12-11)
+
+A maintainer's world saved by 26.4 Snapshot 3 (DataVersion 5122, read only), converted to `.mcworld` and back to Java:
+all 470 finished chunks convert, nbtlib validates the result (`validate_java_output.py`), and a comparison written
+without Bridger's code over every fourth chunk finds every biome identical. Blocks differ only in how default states are
+spelled and in states Bedrock does not have (for example `cave_air`, leaf `distance`). The run found that palettes mixing
+names and compounds were not read (`docs/formats/nbt.md`, "Mixed lists"). **Not a check in the game**: item 22 is open.
 
 ### Run log
 

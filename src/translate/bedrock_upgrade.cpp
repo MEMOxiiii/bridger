@@ -314,20 +314,28 @@ std::optional<UpgradedState> BedrockUpgrader::from_legacy_id(i32 numeric_id, i32
     return from_legacy(it->second, data);
 }
 
-std::optional<UpgradedState> BedrockUpgrader::from_entry(NbtCompoundView entry) const {
+std::vector<UpgradedState> BedrockUpgrader::from_entry(NbtCompoundView entry) const {
+    std::vector<UpgradedState> out;
     const auto val = entry.find("val").as_short();
-    if (const auto id = entry.find(kLegacyIdKey).as_int()) return from_legacy_id(*id, val.value_or(0));
+    if (const auto id = entry.find(kLegacyIdKey).as_int()) {
+        if (auto st = from_legacy_id(*id, val.value_or(0))) out.push_back(std::move(*st));
+        return out;
+    }
     const auto name = entry.find("name").as_string();
-    if (!name) return std::nullopt;
-    if (val) return from_legacy(*name, *val);
+    if (!name) return out;
+    const NbtView states = entry.find("states", TagType::Compound);
+    if (val)
+        if (auto legacy = from_legacy(*name, *val)) out.push_back(std::move(*legacy));
     UpgradedState st;
     st.name = std::string(*name);
     if (st.name.find(':') == std::string::npos) st.name = "minecraft:" + st.name;
-    auto props = props_of(entry.find("states"));
-    if (!props) return std::nullopt;
+    auto props = props_of(states);
+    if (!props) return out;
+    const bool states_first = states && (!props->empty() || val.value_or(0) == 0);
     st.states = std::move(*props);
     st.version = entry.find("version").as_int().value_or(0);
-    return upgrade(std::move(st));
+    out.insert(states_first ? out.begin() : out.end(), upgrade(std::move(st)));
+    return out;
 }
 
 } // namespace bridger::translate

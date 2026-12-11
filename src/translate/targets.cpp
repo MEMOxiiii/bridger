@@ -12,6 +12,7 @@
 #include "java_block_entity_downgrade.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <mutex>
 #include <unordered_map>
@@ -84,8 +85,8 @@ void remap_layers(Structure& s, Fn map, bool secondary) {
 }
 
 // Biomes added since the oldest target, and what an older version gets instead (Bridger's choice: the
-// closest biome that version has; reported). Introduced in: minecraft.wiki "Java Edition 1.19/1.20/1.21.4",
-// "Bedrock Edition 1.19.0/1.20.0/1.21.50"; Bedrock ids from GeyserMC/mappings biomes.json.
+// closest biome that version has; reported). Introduced in: minecraft.wiki "Java Edition 1.19/1.20/1.21.4/26.3/26.4",
+// "Bedrock Edition 1.19.0/1.20.0/1.21.50/26.40/26.70"; Bedrock ids from GeyserMC/mappings biomes.json.
 struct NewBiome {
     std::string_view java;
     i32 bedrock;
@@ -94,11 +95,13 @@ struct NewBiome {
     std::string_view java_fallback;
     i32 bedrock_fallback;
 };
-constexpr std::array<NewBiome, 4> kNewBiomes{{
+constexpr std::array<NewBiome, 6> kNewBiomes{{
     {"minecraft:deep_dark", 190, 3105, {1, 19, 0}, "minecraft:dripstone_caves", 188},
     {"minecraft:mangrove_swamp", 191, 3105, {1, 19, 0}, "minecraft:swamp", 6},
     {"minecraft:cherry_grove", 192, 3463, {1, 20, 0}, "minecraft:meadow", 186},
     {"minecraft:pale_garden", 193, 4189, {1, 21, 50}, "minecraft:dark_forest", 29},
+    {"minecraft:dappled_forest", 195, 5023, {1, 26, 40}, "minecraft:forest", 4},
+    {"minecraft:ice_caves", 196, 5136, {1, 26, 70}, "minecraft:dripstone_caves", 188},
 }};
 
 // Experimental features that added blocks before their release (minecraft.wiki "Experiments", checked 2026-10-16):
@@ -175,6 +178,16 @@ std::string substitute_once(std::string_view id) {
         {"sulfur_bricks", "yellow_terracotta"}, {"chiseled_sulfur", "yellow_terracotta"}, {"sulfur_spike", "air"},
         {"cinnabar", "red_terracotta"}, {"polished_cinnabar", "red_terracotta"}, {"cinnabar_bricks", "red_terracotta"},
         {"chiseled_cinnabar", "red_terracotta"},
+        // ice, snow and calcite (26.4)
+        {"brittle_ice", "ice"}, {"packed_ice_bricks", "packed_ice"}, {"chiseled_packed_ice", "packed_ice"}, {"snow_bricks", "snow_block"},
+        {"icicle", "air"}, {"ice_crystal", "air"}, {"calcite_pillar", "quartz_pillar"}, {"polished_calcite", "smooth_quartz"},
+        {"polished_calcite_bricks", "quartz_bricks"}, {"chiseled_soulshale", "soul_soil"}, {"packed_ice_brick_slab", "packed_ice"},
+        {"packed_ice_brick_stairs", "packed_ice"}, {"packed_ice_brick_wall", "packed_ice"}, {"snow_brick_slab", "snow_block"},
+        {"snow_brick_stairs", "snow_block"}, {"snow_brick_wall", "snow_block"}, {"calcite_slab", "diorite_slab"},
+        {"calcite_stairs", "diorite_stairs"}, {"calcite_wall", "diorite_wall"}, {"polished_calcite_slab", "smooth_quartz_slab"},
+        {"polished_calcite_stairs", "smooth_quartz_stairs"}, {"polished_calcite_wall", "diorite_wall"},
+        {"polished_calcite_brick_slab", "quartz_slab"}, {"polished_calcite_brick_stairs", "quartz_stairs"},
+        {"polished_calcite_brick_wall", "diorite_wall"},
         // sculk
         {"sculk", "deepslate"}, {"sculk_catalyst", "deepslate"}, {"sculk_vein", "air"}, {"sculk_shrieker", "sculk_sensor"},
         {"calibrated_sculk_sensor", "sculk_sensor"},
@@ -809,8 +822,14 @@ Result<u64> rewrite_for_bedrock_target(Structure& bedrock, const BedrockTargets&
         how[i] = targets.resolve(target, static_cast<BedrockStateIndex>(i));
         if (how[i].kind == BedrockTargets::Written::Kind::Nearest) {
             // 26.50 started saving fence connections and the stairs' corner shape (BedrockBlockUpgradeSchema
-            // 0351_1.26.40_to_1.26.50 addedProperties); older versions derive them from the neighbours, so
-            // dropping them loses nothing and is not reported.
+            // 0351_1.26.40_to_1.26.50 addedProperties), 26.60 those of fire, chorus plants and redstone wire (0361) and
+            // 26.70 locked repeaters and the bottom of scaffolding (0371); older versions derive them from the
+            // neighbours, so dropping them loses nothing and is not reported.
+            const auto derived = [](std::string_view key) {
+                constexpr std::array<std::string_view, 7> kKeys{"minecraft:corner", "redstone_east", "redstone_north", "redstone_south",
+                                                                "redstone_west",    "locked",        "bottom"};
+                return key.starts_with("minecraft:connection_") || std::find(kKeys.begin(), kKeys.end(), key) != kKeys.end();
+            };
             const BedrockState& sa = mapping.bedrock(static_cast<BedrockStateIndex>(i));
             const BedrockState& sb = mapping.bedrock(how[i].nearest);
             bool only = true;
@@ -819,7 +838,7 @@ Result<u64> rewrite_for_bedrock_target(Structure& bedrock, const BedrockTargets&
                     return q.key == p.key && q.type == p.type && q.int_value == p.int_value && q.str_value == p.str_value;
                 });
                 if (same != sb.properties.end()) continue;
-                if (!(p.key.starts_with("minecraft:connection_") || p.key == "minecraft:corner")) only = false;
+                if (!derived(p.key)) only = false;
             }
             derived_only[i] = only ? 1 : 0;
         }

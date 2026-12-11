@@ -18,7 +18,7 @@ namespace {
 
 Structure tall_structure(u32 height) {
     auto blocks = std::make_shared<BlockStateRegistry>();
-    auto s = Structure::create(blocks, std::make_shared<BiomeRegistry>(), {2, height, 2}, {Edition::Java, 5023});
+    auto s = Structure::create(blocks, std::make_shared<BiomeRegistry>(), {2, height, 2}, {Edition::Java, 5136});
     REQUIRE(s);
     const StateId stone = blocks->intern(*BlockState::parse("minecraft:stone"));
     for (u32 y = 0; y < height; ++y) s->set_block({0, static_cast<i32>(y), 0}, stone);

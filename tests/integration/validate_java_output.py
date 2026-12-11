@@ -6,11 +6,11 @@
 Checks, without Bridger's code:
   .schem      Sponge v3 layout; every varint decodes; count == Width*Height*Length; indices in the palette.
   .nbt        size/palette/blocks; every block's state index in the palette, pos inside size;
-              palette entries use the 26.3 spelling {id, properties}.
+              palette entries use the 26.3+ spelling {id, properties}.
   .litematic  regions; BlockStates long enough for volume * max(2, bits); indices in the palette.
   world       level.dat (DataVersion; spawn and generation settings in the layout of that version), every region
-              chunk: DataVersion as level.dat, zlib/gzip, Status full,
-              24 sections with block_states/biomes, packed data long enough, indices in palettes,
+              chunk: DataVersion as level.dat, zlib/gzip, Status (26.4: status) full,
+              24 sections with block_states/biomes (26.4: per block, plus noise_biomes), packed data long enough, indices in palettes,
               block entities inside their chunk.
 Exit code 0 when everything is valid.
 """
@@ -213,7 +213,8 @@ def check_regions(region_dir, dv, min_section):
                 payload = data[off + 5:off + 4 + length]
             raw = zlib.decompress(payload) if kind & 0x7F == 2 else gzip.decompress(payload)
             c = File.parse(io.BytesIO(raw))
-            if str(c["Status"]) not in ("minecraft:full", "full"):
+            new = dv >= 5116  # 26.4: "status", biomes per block
+            if str(c["status" if new else "Status"]) not in ("minecraft:full", "full"):
                 fail(f"{rp.name}: chunk {i} is not full")
             if int(c["DataVersion"]) != dv:
                 fail(f"{rp.name}: chunk {i} DataVersion {int(c['DataVersion'])} differs from level.dat's {dv}")
@@ -229,11 +230,12 @@ def check_regions(region_dir, dv, min_section):
                     idx = unpack(sec["block_states"]["data"], max(4, (len(pal) - 1).bit_length()), 4096)
                     if max(idx) >= len(pal):
                         fail("block index outside the palette")
-                bpal = sec["biomes"]["palette"]
-                if len(bpal) > 1:
-                    idx = unpack(sec["biomes"]["data"], (len(bpal) - 1).bit_length(), 64)
-                    if max(idx) >= len(bpal):
-                        fail("biome index outside the palette")
+                for key, count in ((("noise_biomes", 64), ("biomes", 4096)) if new else (("biomes", 64),)):
+                    bpal = sec[key]["palette"]
+                    if len(bpal) > 1:
+                        idx = unpack(sec[key]["data"], (len(bpal) - 1).bit_length(), count)
+                        if max(idx) >= len(bpal):
+                            fail("biome index outside the palette")
             for be in c["block_entities"]:
                 if int(be["x"]) >> 4 != int(c["xPos"]) or int(be["z"]) >> 4 != int(c["zPos"]):
                     fail("block entity outside its chunk")

@@ -1,6 +1,6 @@
 # Bedrock world (`.mcworld`)
 
-Version covered: **Bedrock 26.50 / 26.52** (writing new worlds). Implementation: `src/formats/bedrock/mcworld/`.
+Version covered: **Bedrock 26.70** (writing new worlds). Implementation: `src/formats/bedrock/mcworld/`.
 Values that only the game can confirm are marked **⚠ verify in-game** and are covered by the in-game checklist in
 `docs/testing.md`.
 
@@ -23,7 +23,7 @@ zlib (id 2) for reading, the same setup as Mojang's `mcpe_sample_setup.cpp` in l
 | Tag | Name | Bridger writes |
 |---|---|---|
 | `0x2B` | Data3D | heightmap + 3D biomes (below) |
-| `0x2C` | Version | 1 byte: **42** for 26.50, from Chunker's writer chain (`v1_21_120` override, inherited through `v1_26_50`) [3] |
+| `0x2C` | Version | 1 byte: **42** for 26.70, from Chunker's writer chain (`v1_21_120` override, inherited through `v1_26_50`) [3] |
 | `0x2F` | SubChunkPrefix | one per non-empty subchunk |
 | `0x31` | BlockEntity | concatenated little-endian NBT roots [1] |
 | `0x36` | FinalizedState | i32 LE **2** ⚠ verify in-game (Chunker does not write it; the value 2, "done", keeps the game from populating our chunks) |
@@ -51,7 +51,7 @@ per layer:
 - **Layer 0** holds blocks, **layer 1** holds the liquid at the same position (waterlogging). A second layer is
   written only when a subchunk has liquids [3].
 - `states` value types must match the game's palette exactly (Byte for `*_bit` properties, Int, String). Bridger
-  takes names, typed states and the block `version` (**18168865** for 26.50) from the Bedrock block palette of the
+  takes names, typed states and the block `version` (**18168865** for 26.70) from the Bedrock block palette of the
   mapping data (`docs/adr/0007-mapping-data-sources.md`).
 
 ## Data3D
@@ -419,12 +419,13 @@ follow its README and `nbt_upgrade_schema_schema.json`: a `remappedStates` match
 stops; otherwise `renamedIds` or `flattenedProperties`, `addedProperties`, `removedProperties`,
 `renamedProperties` and `remappedPropertyValues` apply, all indexed by the old name and old property names. A
 schema version shared by several schemas is applied again to entries of that version, because Mojang changed
-states without bumping it (PocketMine-MP `BlockStateUpgrader.php` [8]); the four newest schemas (1.21.60 to
-26.50) all carry 1.21.60.33. Entries at the current block version are first looked up as they are and upgraded
-only if that fails (e.g. fences from 26.40, which lack the connection states 26.50 added). Numeric ids are passed
+states without bumping it (PocketMine-MP `BlockStateUpgrader.php` [8]); the newest schemas (1.21.60 to
+26.70) all carry 1.21.60.33. Entries at the current block version are first looked up as they are and upgraded
+only if that fails (e.g. fences from 26.40, which lack the connection states 26.50 added). An entry no schema brings to a known state
+becomes the closest state of its block, reported; a block Bridger does not know is reported as unmapped. Numeric ids are passed
 from the reader to the lookup as `{"bridger:legacy_id": Int, "val": Short}`, a Bridger-only form.
 
-Checked: every pre-1.13 (id, data) pair of the table upgrades to a state of the pinned 26.50 palette (unit test);
+Checked: every pre-1.13 (id, data) pair of the table upgrades to a state of the pinned palette (unit test);
 a Bedrock 1.12 world written by Chunker [3] (`BEDROCK_R12`) from a 26.3 Java world converts with no unknown
 blocks.
 
@@ -451,10 +452,10 @@ chunks without seams, and double chests open as one.
    version), `base/writer/BedrockLevelWriter.java`, `BedrockDataVersion.java`, block entity handlers;
    `cli/src/test/resources/nbt/bedrock_level.dat`. https://github.com/HiveGamesOSS/Chunker
 4. Amulet-Team/leveldb-mcpe (BSD-3-Clause), `mcpe_sample_setup.cpp`: https://github.com/Amulet-Team/leveldb-mcpe
-5. GeyserMC/mappings (MIT), branch `feature/26.3` commit `01ec65e3`: `items.json`, `biomes.json`, `blocks.nbt`
-6. GeyserMC/Geyser (MIT), commit `50a464d7`: `DoubleChestBlockEntityTranslator.java`, `BlockRegistryPopulator.java`
-7. opencollab-incubator/BedrockBlockUpgradeSchema (CC0-1.0, formerly pmmp), commit `4e874a16` (2026-09-18):
-   README, `nbt_upgrade_schema_schema.json`, `nbt_upgrade_schema/*.json`, `0351_1.26.40_to_1.26.50.json`,
+5. GeyserMC/mappings (MIT), branch `feature/26.4` commit `56debdbc`: `items.json`, `biomes.json`, `blocks.nbt`
+6. GeyserMC/Geyser (MIT), commits `50a464d7` and `2f9088c2`: `DoubleChestBlockEntityTranslator.java`, `BlockRegistryPopulator.java`
+7. opencollab-incubator/BedrockBlockUpgradeSchema (CC0-1.0, formerly pmmp), commit `0686edd2` (2026-12-11):
+   README, `nbt_upgrade_schema_schema.json`, `nbt_upgrade_schema/*.json`,
    `block_legacy_id_map.json`, `id_meta_to_nbt/1.12.0.bin`. https://github.com/opencollab-incubator/BedrockBlockUpgradeSchema
 8. pmmp/PocketMine-MP (LGPL-3.0), branch `stable` (checked 2026-10-15), consulted only, no code copied:
    `src/world/format/io/leveldb/{LevelDB,ChunkVersion,SubChunkVersion,ChunkDataKey}.php`,
@@ -462,6 +463,6 @@ chunks without seams, and double chests open as one.
    Tomcc's "Beta 1.2.13 format" gist (by a Mojang developer, linked from [1]) for subchunk versions 0, 1 and 8.
 9. minecraft.wiki, "Entity format" (Java) and "Bedrock Edition level format/Entity format" (checked 2026-10-21):
    https://minecraft.wiki/w/Entity_format, https://minecraft.wiki/w/Bedrock_Edition_level_format/Entity_format
-10. Mojang/bedrock-samples, tag `v1.26.50.4` (commit `46ba6ea9`, 2026-09-16), `behavior_pack/entities/*.json`: the
+10. Mojang/bedrock-samples, tag `v1.26.70.3` (commit `8f675ac1`, 2026-12-08), `behavior_pack/entities/*.json`: the
     vanilla behavior pack (component groups, spawn events, entity properties). Read by the build script only; nothing of
     it is committed except the derived table. https://github.com/Mojang/bedrock-samples

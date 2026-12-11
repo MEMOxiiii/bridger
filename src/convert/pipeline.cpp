@@ -147,6 +147,20 @@ private:
     std::vector<std::optional<std::vector<u8>>> cache_;
 };
 
+constexpr const char* kUnknownBlock = " (unknown Bedrock block)";
+constexpr const char* kApproximateBlock = " (unknown state, read as the block's closest one)";
+
+// Reports the blocks of a .mcstructure that could not be resolved exactly, with the first positions.
+void report_palette_issues(const formats::bedrock::McStructureFile& f, translate::ConversionReport& report) {
+    auto add = [&](translate::IssueKind kind, const std::map<std::string, formats::bedrock::PaletteIssue>& blocks, const char* why) {
+        for (const auto& [name, issue] : blocks)
+            for (usize i = 0; i < issue.examples.size(); ++i) // the first position carries the count of those not listed
+                report.add(kind, name + why, issue.examples[i], i == 0 ? issue.count - (issue.examples.size() - 1) : 1);
+    };
+    add(translate::IssueKind::UnmappedBlock, f.unknown_blocks, kUnknownBlock);
+    add(translate::IssueKind::LossyBlock, f.approximate_blocks, kApproximateBlock);
+}
+
 formats::bedrock::StateLookupFn bedrock_lookup(const translate::MappingData& m) { return bedrock_state_lookup(m); }
 
 u64 count_non_air(const Structure& s, u32 air) {
@@ -708,7 +722,7 @@ Result<ConvertSummary> write_bedrock_output(const ConvertOptions& o, ConvertSumm
                                                            std::make_shared<BiomeRegistry>(), m.bedrock_block_version(),
                                                            lookup, air));
             if (back.structure.size() != bedrock.size() || back.structure.block_entities.size() != bedrock.block_entities.size() ||
-                !back.warnings.empty())
+                !back.warnings.empty() || !back.unknown_blocks.empty() || !back.approximate_blocks.empty())
                 return make_error(ErrorCode::ValidationFailed, "re-read .mcstructure differs from what was written");
             return {};
         };
@@ -831,7 +845,7 @@ Result<ConvertSummary> convert_bedrock_world_to_bedrock(const ConvertOptions& o,
         formats::bedrock::EncodedColumn encoded;
         translate::ConversionReport report;
         std::vector<std::string> warnings;
-        std::map<std::string, u64> unknown;
+        std::map<std::string, u64> unknown, approximate;
         u64 blocks = 0;
         bool done = false;
     };
@@ -858,6 +872,7 @@ Result<ConvertSummary> convert_bedrock_world_to_bedrock(const ConvertOptions& o,
                 return;
             }
             r.unknown = std::move(col->unknown_blocks);
+            r.approximate = std::move(col->approximate_blocks);
             r.warnings = std::move(col->warnings);
             r.blocks = count_non_air(col->column, air);
             r.report.set_origin({c.x * 16, col->min_y, c.z * 16});
@@ -888,9 +903,9 @@ Result<ConvertSummary> convert_bedrock_world_to_bedrock(const ConvertOptions& o,
             } else if (r.done) {
                 summary.report.merge(r.report);
                 summary.warnings.insert(summary.warnings.end(), r.warnings.begin(), r.warnings.end());
-                for (const auto& [name, n] : r.unknown)
-                    summary.report.add(translate::IssueKind::UnmappedBlock, name + " (unknown Bedrock block)",
-                                       {all[start + i].x * 16, 0, all[start + i].z * 16}, n);
+                const BlockPos corner{all[start + i].x * 16, 0, all[start + i].z * 16};
+                for (const auto& [name, n] : r.unknown) summary.report.add(translate::IssueKind::UnmappedBlock, name + kUnknownBlock, corner, n);
+                for (const auto& [name, n] : r.approximate) summary.report.add(translate::IssueKind::LossyBlock, name + kApproximateBlock, corner, n);
                 summary.blocks += r.blocks;
                 BRIDGER_TRY_STATUS(builder.put(r.encoded));
             }
@@ -1091,7 +1106,7 @@ Result<ConvertSummary> convert_bedrock_world(const ConvertOptions& o, ConvertSum
         std::vector<u8> nbt;
         translate::ConversionReport report;
         std::vector<std::string> warnings;
-        std::map<std::string, u64> unknown;
+        std::map<std::string, u64> unknown, approximate;
         u64 blocks = 0;
         usize block_entities = 0;
         std::vector<std::string> features; // experimental features of the target its blocks need
@@ -1131,6 +1146,7 @@ Result<ConvertSummary> convert_bedrock_world(const ConvertOptions& o, ConvertSum
             }
             r.warnings = std::move(col->warnings);
             r.unknown = std::move(col->unknown_blocks);
+            r.approximate = std::move(col->approximate_blocks);
             r.blocks = count_non_air(col->column, air);
             // Neighbours across the column border, from the adjacent columns (per-task cache).
             std::map<std::tuple<i32, i32, i32>, std::optional<std::array<u32, kSectionVolume>>> cache;
@@ -1182,8 +1198,9 @@ Result<ConvertSummary> convert_bedrock_world(const ConvertOptions& o, ConvertSum
             }
             summary.report.merge(r.report);
             summary.warnings.insert(summary.warnings.end(), r.warnings.begin(), r.warnings.end());
-            for (const auto& [name, n] : r.unknown) summary.report.add(translate::IssueKind::UnmappedBlock, name + " (unknown Bedrock block)",
-                                                                       {cols[i].x * 16, 0, cols[i].z * 16}, n);
+            const BlockPos corner{cols[i].x * 16, 0, cols[i].z * 16};
+            for (const auto& [name, n] : r.unknown) summary.report.add(translate::IssueKind::UnmappedBlock, name + kUnknownBlock, corner, n);
+            for (const auto& [name, n] : r.approximate) summary.report.add(translate::IssueKind::LossyBlock, name + kApproximateBlock, corner, n);
             summary.blocks += r.blocks;
             block_entities += r.block_entities;
             for (std::string& f : r.features)
@@ -1240,11 +1257,12 @@ static_assert(translate::kLegacyIdKey == formats::bedrock::kLegacyIdEntryKey);
 
 formats::bedrock::StateLookupFn bedrock_state_lookup(const translate::MappingData& m) {
     const translate::BedrockUpgrader* up = translate::BedrockUpgrader::embedded().value_or(nullptr);
-    return [&m, up](io::nbt::NbtCompoundView entry) -> std::optional<u32> {
+    return [&m, up](io::nbt::NbtCompoundView entry) -> std::optional<formats::bedrock::ResolvedState> {
+        const auto name = entry.find("name").as_string();
+        std::vector<translate::BedrockProperty> props;
         auto direct = [&]() -> std::optional<u32> {
-            const auto name = entry.find("name").as_string();
             if (!name) return std::nullopt;
-            std::vector<translate::BedrockProperty> props;
+            props.clear();
             for (const io::nbt::NbtEntry& e : entry.find("states").entries()) {
                 translate::BedrockProperty p;
                 p.key = e.name;
@@ -1256,16 +1274,22 @@ formats::bedrock::StateLookupFn bedrock_state_lookup(const translate::MappingDat
             }
             return m.find_bedrock(*name, props);
         };
-        const bool legacy = static_cast<bool>(entry.find("val")) || static_cast<bool>(entry.find(translate::kLegacyIdKey));
+        // A `val` makes an entry legacy only without `states` (files made outside the game can carry both).
+        bool has_states = false;
+        for ([[maybe_unused]] const io::nbt::NbtEntry& e : entry.find("states").entries()) has_states = true;
+        const bool legacy = static_cast<bool>(entry.find(translate::kLegacyIdKey)) || (entry.find("val") && !has_states);
         const auto version = entry.find("version").as_int();
         const bool current = version && static_cast<u32>(*version) >= m.bedrock_block_version();
         if (!legacy && (current || !version))
-            if (const auto r = direct()) return r;
-        if (up == nullptr) return legacy ? std::nullopt : direct();
-        const auto st = up->from_entry(entry);
-        if (!st) return std::nullopt;
-        const auto props = st->properties();
-        return m.find_bedrock(st->name, props);
+            if (const auto r = direct()) return *r;
+        std::vector<translate::UpgradedState> candidates;
+        if (up != nullptr) candidates = up->from_entry(entry);
+        for (const translate::UpgradedState& st : candidates)
+            if (const auto r = m.find_bedrock(st.name, st.properties())) return *r;
+        // The block is known but not this state of it: its closest state instead of losing the block.
+        for (const translate::UpgradedState& st : candidates)
+            if (const auto r = m.nearest_bedrock(st.name, st.properties())) return formats::bedrock::ResolvedState{*r, true};
+        return std::nullopt;
     };
 }
 
@@ -1281,6 +1305,7 @@ Result<ViewStructure> load_view_structure(const fs::path& input) {
                                                     m->bedrock_block_version(), bedrock_state_lookup(*m), air.value_or(0));
         if (!f) return tl::unexpected(std::move(f).error().with_file(name));
         v.warnings = f->warnings;
+        report_palette_issues(*f, v.report);
         v.source_version = bedrock_block_version_info(f->block_version);
         BRIDGER_TRY(v.java, translate::translate_to_java(f->structure, *m, {}, v.report));
         return v;
@@ -1358,6 +1383,7 @@ Result<ConvertSummary> convert(const ConvertOptions& o) {
                                                        bedrock_lookup(*mapping), *air);
         if (!file) return tl::unexpected(std::move(file).error().with_file(input_name));
         summary.warnings = file->warnings;
+        report_palette_issues(*file, summary.report);
         summary.source_version = bedrock_block_version_info(file->block_version);
         source = std::move(file->structure);
         summary.blocks = count_non_air(source, *air);

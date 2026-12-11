@@ -59,7 +59,7 @@ int run_render(const RenderArgs& a) {
         packs.push_back(*p);
     } else {
         const auto m = translate::MappingData::embedded();
-        const std::string version = m ? std::string((*m)->java_version()) : std::string("26.3");
+        const std::string version = m ? std::string((*m)->java_version()) : std::string("26.4");
         const auto jar = render::AssetSource::find_client_jar(version);
         if (!jar) {
             log::error("Minecraft Java {0} is not installed (expected %APPDATA%/.minecraft/versions/{0}/{0}.jar); use --client-jar", version);

@@ -151,8 +151,8 @@ int main(int argc, char** argv) {
             ++states;
             pm.block_version = std::max(pm.block_version, e.find("version").as_int().value_or(0));
             const auto idx = lookup(e);
-            if (!idx) { ++unresolved; continue; }
-            if (target_of[*idx]) continue; // the first spelling wins
+            if (!idx || idx->approximate) { ++unresolved; continue; }
+            if (target_of[idx->id]) continue; // the first spelling wins
             io::nbt::NbtWriter one(Endian::Little); // a standalone root {name, states} to keep
             one.begin_root_compound();
             one.write_view("name", e.find("name"));
@@ -160,8 +160,8 @@ int main(int argc, char** argv) {
             one.end_compound();
             auto bytes = std::move(one).finish();
             if (!bytes) die(bytes.error().describe());
-            target_of[*idx] = std::move(*bytes);
-            target_canon[*idx] = entry_canonical(e);
+            target_of[idx->id] = std::move(*bytes);
+            target_canon[idx->id] = entry_canonical(e);
         }
         pm.missing.assign((n + 7) / 8, 0);
         usize missing = 0, nearest = 0;

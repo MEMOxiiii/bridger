@@ -232,7 +232,7 @@ TEST_CASE("Items take the shape of older Java versions", "[translate][items][tar
     const JavaTargets& targets = **JavaTargets::embedded();
     const BlockState fallback("minecraft:air", {});
     const auto chest_for = [&](std::string_view version) {
-        auto s = Structure::create(std::make_shared<BlockStateRegistry>(), std::make_shared<BiomeRegistry>(), {1, 1, 1}, {Edition::Java, 5023}).value();
+        auto s = Structure::create(std::make_shared<BlockStateRegistry>(), std::make_shared<BiomeRegistry>(), {1, 1, 1}, {Edition::Java, 5136}).value();
         s.set_block({0, 0, 0}, s.block_registry().intern(*BlockState::parse(kChest)));
         NbtWriter w(Endian::Big);
         w.begin_root_compound();

@@ -53,6 +53,13 @@ ASCII names and ids are identical in both encodings, so lookups like `find("Pale
   the game itself treats it as invalid.
 - Negative lengths (lists and arrays) are rejected (`Malformed`).
 
+### Mixed lists
+
+Since 1.21.5 Java lists may hold values of different types. On disk such a list is a list of compounds, in which every
+value that is not a compound is wrapped as `{"": value}` (read from `net.minecraft.nbt.ListTag` in the official server
+jars: `wrapIfNeeded`, `isWrapper`, `tryUnwrap`; and seen in a world saved by 26.4 Snapshot 3). Where Bridger reads such
+lists (block palettes, texts) it unwraps them with `NbtView::unwrapped()`.
+
 ## Limits we enforce on input
 
 | Limit | Value | Error |

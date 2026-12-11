@@ -6,7 +6,7 @@ the release). Reader: `src/render/assets.cpp` (files), `src/render/block_models.
 
 Sources: Minecraft Wiki, [Tutorials/Models](https://minecraft.wiki/w/Tutorials/Models) and
 [Resource pack](https://minecraft.wiki/w/Resource_pack) (checked 2026-10-12); the files of the pinned client jar
-(Java 26.3, `%APPDATA%/.minecraft/versions/26.3/26.3.jar`), read locally and never committed. Where the wiki is
+(Java 26.4, `%APPDATA%/.minecraft/versions/26.4/26.4.jar`), read locally and never committed. Where the wiki is
 silent, the jar's files and in-game comparison decided (noted below).
 
 ## Where assets come from

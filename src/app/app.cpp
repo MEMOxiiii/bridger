@@ -480,7 +480,7 @@ struct App::Impl {
             if (p) packs.push_back(*p);
         } else {
             const auto m = translate::MappingData::embedded();
-            const std::string version = m ? std::string((*m)->java_version()) : std::string("26.3");
+            const std::string version = m ? std::string((*m)->java_version()) : std::string("26.4");
             std::error_code ec;
             const auto downloaded = render::downloaded_client_jar_path(version);
             // BRIDGER_SKIP_LAUNCHER_JAR (testing): act as if Minecraft Java were not installed.
@@ -874,7 +874,7 @@ struct App::Impl {
     void start_texture_download() {
         if (downloading || models || !renderer) return;
         const auto m = translate::MappingData::embedded();
-        const std::string version = m ? std::string((*m)->java_version()) : std::string("26.3");
+        const std::string version = m ? std::string((*m)->java_version()) : std::string("26.4");
         if (download_worker.joinable()) download_worker.join();
         downloading = true;
         download_cancel = false;

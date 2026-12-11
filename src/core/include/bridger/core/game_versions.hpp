@@ -22,7 +22,7 @@ struct JavaRelease {
 [[nodiscard]] std::optional<JavaRelease> find_java_release(std::string_view name) noexcept;
 
 // "1.20.1"; between two releases "a snapshot between 1.20.1 and 1.20.2"; above the newest known
-// "newer than 26.3"; 0 or below 169 "before 1.9".
+// "newer than 26.4"; 0 or below 169 "before 1.9".
 [[nodiscard]] std::string java_version_name(i32 data_version);
 
 // Bedrock versions are written as five numbers ([1, 21, 50, 0, 0] in level.dat); the game calls the

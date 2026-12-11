@@ -75,6 +75,7 @@ constexpr JavaRelease kReleases[] = {
     {"26.1.2", 4790},
     {"26.2", 4903},
     {"26.3", 5023},
+    {"26.4", 5136},
 };
 
 } // namespace

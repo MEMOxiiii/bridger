@@ -50,7 +50,7 @@ struct DimensionRange {
     return {kOverworldMinSubchunk, kOverworldSubchunks};
 }
 
-// Values for the pinned Bedrock version (26.50), sources in docs/formats/bedrock-world.md.
+// Values for the pinned Bedrock version (26.70), sources in docs/formats/bedrock-world.md.
 inline constexpr u8 kChunkVersion = 42;
 inline constexpr i32 kFinalizedDone = 2;
 inline constexpr u8 kSubchunkFormat = 9;

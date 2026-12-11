@@ -72,7 +72,7 @@ TEST_CASE("Java structures survive .mcstructure and every Java writer", "[conver
 
     const StructureFile original = read(source, FormatId::SpongeSchem);
     const StructureFile back = read(to_java.output, format_of(target));
-    CHECK(back.data_version == 5023);
+    CHECK(back.data_version == 5136);
     check_same_blocks(original.structure, back.structure);
     CHECK(back.structure.block_entities.size() == original.structure.block_entities.size());
 

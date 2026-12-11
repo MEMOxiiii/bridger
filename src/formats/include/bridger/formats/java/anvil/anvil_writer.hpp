@@ -1,6 +1,6 @@
 #pragma once
 
-// Writing Java worlds (docs/formats/anvil.md, "Writing"): chunk NBT in the Java 26.3 layout,
+// Writing Java worlds (docs/formats/anvil.md, "Writing"): chunk NBT in the layout of the target version,
 // region files, level.dat and data/minecraft/world_gen_settings.dat. The world uses the 26.1+
 // folder layout (dimensions/minecraft/overworld/region).
 

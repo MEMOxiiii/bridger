@@ -92,7 +92,7 @@ Result<StructureFile> read_litematic(std::span<const u8> file_bytes, std::shared
         std::vector<StateId> palette;
         for (const NbtView entry : r.tag.find("BlockStatePalette").items()) {
             if (palette.size() >= opt.max_palette_size) return make_error(ErrorCode::LimitExceeded, "litematic: palette too large");
-            BRIDGER_TRY(BlockState state, detail::state_from_compound(entry.entries()));
+            BRIDGER_TRY(BlockState state, detail::palette_state(entry));
             palette.push_back(blocks->intern(detail::upgraded(std::move(state), out.data_version.value_or(0))));
         }
         if (palette.empty()) return bad("region '" + r.name + "' has an empty palette");

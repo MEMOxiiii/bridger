@@ -8,6 +8,7 @@
 #include <bridger/formats/bedrock/mcworld/bedrock_world_reader.hpp>
 #include <bridger/formats/bedrock/mcworld/chunk_key.hpp>
 #include <bridger/formats/bedrock/mcworld/leveldb_store.hpp>
+#include <bridger/formats/java/anvil/anvil_writer.hpp>
 #include <bridger/formats/java/anvil/chunk_codec.hpp>
 #include <bridger/formats/java/anvil/java_world.hpp>
 #include <bridger/formats/java/anvil/region_file.hpp>
@@ -16,6 +17,7 @@
 #include <bridger/translate/mapping_data.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 
@@ -117,8 +119,63 @@ TEST_CASE("Chunks with {id, properties} palettes, partial status and old layouts
     CHECK(old.error().code() == ErrorCode::UnsupportedVersion);
 }
 
+TEST_CASE("Java 26.4 chunks: status, biomes per block and chunks waiting for them", "[anvil]") {
+    const std::string region = "v26_4/dimensions/minecraft/overworld/region/r.0.0.mca";
+    const auto biome = [](const java::JavaChunk& c, i32 x) {
+        const auto b = c.column.biome({x, 0 - c.min_y, 0});
+        REQUIRE(b);
+        return std::string(c.column.biome_registry().name(*b));
+    };
+    const auto saved = decode(chunk_bytes(region, 0, 0));
+    CHECK(saved.full);
+    CHECK(block_at(saved, 3, 2, 1) == "minecraft:brittle_ice");
+    CHECK(biome(saved, 4) == "minecraft:plains"); // the cell starting at x 4 says plains, the block at x 5 says ice caves
+    CHECK(biome(saved, 5) == "minecraft:ice_caves");
+
+    // The palette the game writes: {id, properties}, and {"": name} for blocks without properties beside them.
+    CHECK(block_at(saved, 3, 18, 1) == "minecraft:oak_log[axis=x]");
+    CHECK(block_at(saved, 4, 18, 1) == "minecraft:stone");
+    CHECK(block_at(saved, 5, 18, 1) == "minecraft:air");
+
+    // A finished chunk of an older world opened in 26.4 has only the 4x4x4 cells, and its blocks are complete.
+    const auto upgraded = decode(chunk_bytes(region, 1, 0));
+    CHECK(upgraded.full);
+    CHECK(block_at(upgraded, 3, 2, 1) == "minecraft:stone");
+    CHECK(biome(upgraded, 7) == "minecraft:plains");
+    CHECK(biome(upgraded, 8) == "minecraft:ice_caves");
+
+    CHECK_FALSE(decode(chunk_bytes(region, 2, 0)).full);
+    CHECK_FALSE(decode(chunk_bytes(region, 3, 0)).full);
+}
+
+TEST_CASE("Chunks are written in the layout of their Java version", "[anvil]") {
+    const auto saved = decode(chunk_bytes("v26_4/dimensions/minecraft/overworld/region/r.0.0.mca", 0, 0));
+    for (const i32 version : {5023, 5136}) {
+        CAPTURE(version);
+        const bool block_biomes = version >= java::kBlockBiomesDataVersion;
+        const auto bytes = java::encode_chunk(saved.column, saved.pos, saved.min_y, version);
+        REQUIRE(bytes);
+        const auto doc = io::nbt::NbtDocument::parse(*bytes, Endian::Big);
+        REQUIRE(doc);
+        const auto root = doc->root().entries();
+        CHECK(root.find("status").as_string().has_value() == block_biomes);
+        CHECK(root.find("Status").as_string().has_value() == !block_biomes);
+        const auto first = root.find("sections").items().at(4).entries(); // y 0
+        CHECK(static_cast<bool>(first.find("noise_biomes")) == block_biomes);
+
+        const auto back = decode(*bytes);
+        CHECK(back.full);
+        CHECK(block_at(back, 3, 2, 1) == "minecraft:brittle_ice");
+        const auto biome = [&](i32 x) { return std::string(back.column.biome_registry().name(*back.column.biome({x, -back.min_y, 0}))); };
+        CHECK(biome(4) == "minecraft:plains");
+        CHECK(biome(5) == (block_biomes ? "minecraft:ice_caves" : "minecraft:plains")); // older versions: per 4x4x4 cell
+        CHECK(biome(8) == "minecraft:ice_caves");
+    }
+}
+
 TEST_CASE("Truncated or corrupted chunks fail cleanly", "[anvil][fuzz]") {
-    const auto bytes = chunk_bytes("basic/region/r.0.0.mca", 0, 0);
+    const std::string region = GENERATE("basic/region/r.0.0.mca", "v26_4/dimensions/minecraft/overworld/region/r.0.0.mca");
+    const auto bytes = chunk_bytes(region, 0, 0);
     for (usize n = 0; n < bytes.size(); n += 7) {
         const std::vector<u8> cut(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(n));
         (void)java::decode_chunk(cut, std::make_shared<BlockStateRegistry>(), std::make_shared<BiomeRegistry>());

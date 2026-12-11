@@ -116,7 +116,7 @@ TEST_CASE("level.dat has the header and the required fields", "[formats][bedrock
     REQUIRE(doc);
     const auto c = doc->root().entries();
     CHECK(c.find("StorageVersion").as_int() == 10);
-    CHECK(c.find("NetworkVersion").as_int() == 2192);
+    CHECK(c.find("NetworkVersion").as_int() == 2259);
     CHECK(c.find("Generator").as_int() == 2);
     CHECK(c.find("SpawnX").as_int() == -5);
     CHECK(c.find("SpawnZ").as_int() == 7);
@@ -124,7 +124,7 @@ TEST_CASE("level.dat has the header and the required fields", "[formats][bedrock
     const auto version = c.find("lastOpenedWithVersion").as_list();
     REQUIRE(version);
     CHECK(version->at(1).as_int() == 26);
-    CHECK(version->at(2).as_int() == 50);
+    CHECK(version->at(2).as_int() == 70);
 }
 
 TEST_CASE("A written world validates and stores blocks at the right world positions", "[formats][bedrock]") {

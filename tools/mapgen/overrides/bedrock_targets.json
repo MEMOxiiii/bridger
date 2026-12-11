@@ -3,7 +3,8 @@
   "Bedrock versions Bridger can write (docs/versions.md, 'Target versions'); tools/mapgen/build_bedrock_targets.py.",
   "protocol (level.dat NetworkVersion) and storage_version (level.dat header and StorageVersion): HiveGamesOSS/Chunker",
   "BedrockDataVersion.java (MIT, consulted, branch main 2026-10-15), cross-checked with PrismarineJS minecraft-data",
-  "bedrock/common/protocolVersions.json. chunk_version (the Version key byte): PocketMine-MP ChunkVersion.php",
+  "bedrock/common/protocolVersions.json; 26.60 and 26.70 from GeyserMC/Geyser (BlockRegistryPopulator, 2026-12-10).",
+  "chunk_version (the Version key byte): PocketMine-MP ChunkVersion.php",
   "(v1_18_30 = 40, v1_21_40 = 41, v1_21_120 = 42) and Chunker's v1_21_40 / v1_21_120 ColumnWriter.getChunkVersion.",
   "The block palette of each version is the newest file of BedrockBlockPaletteArchive (CC0) not newer than it."
  ],
@@ -375,6 +376,26 @@
     50
    ],
    "protocol": 2192,
+   "storage_version": 10,
+   "chunk_version": 42
+  },
+  {
+   "version": [
+    1,
+    26,
+    60
+   ],
+   "protocol": 2225,
+   "storage_version": 10,
+   "chunk_version": 42
+  },
+  {
+   "version": [
+    1,
+    26,
+    70
+   ],
+   "protocol": 2259,
    "storage_version": 10,
    "chunk_version": 42
   }

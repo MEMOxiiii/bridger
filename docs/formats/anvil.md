@@ -1,7 +1,7 @@
 # Java world (Anvil)
 
-Editions/versions covered: Java Edition worlds from **Beta 1.3 (McRegion) to 26.3**, all three dimensions;
-blocks and biomes of older versions are upgraded to the pinned target, Java 26.3 (DataVersion 5023,
+Editions/versions covered: Java Edition worlds from **Beta 1.3 (McRegion) to 26.4**, all three dimensions;
+blocks and biomes of older versions are upgraded to the pinned target, Java 26.4 (DataVersion 5136,
 `docs/versions.md`). See "Old worlds" for everything before 1.18. Alpha worlds (before Beta 1.3) are refused
 with a message asking the user to open them once in a later version, which converts them.
 
@@ -64,7 +64,8 @@ From [2], cross-checked against the test world written by nbtlib (`tests/data/ge
 `block_states`: `palette` and `data` (long array). Palette entries are written by Java 26.3's
 `BlockState.CODEC`, a "constant or dispatch" codec (read from the 26.3 server): a **bare block-name string** for a
 block without properties, otherwise `{id, properties}` (the dispatch field is `id`, from `StateHolder.codec`).
-Older versions write `{Name, Properties}` [2]. All three forms are read. If the palette has one
+Older versions write `{Name, Properties}` [2]. A palette with both kinds is a mixed list, so the names in it are
+wrapped as `{"": name}` (`nbt.md`, "Mixed lists"). All four forms are read. If the palette has one
 entry, `data` is absent and the section is uniform. Otherwise each index uses
 `max(4, ceil(log2(palette size)))` bits; `64 / bits` indices are packed per long, LSB first, and **never span
 two longs** (the 1.16+ rule). Index order `y * 256 + z * 16 + x`. Palette entries spelled `{id, properties}`
@@ -80,6 +81,24 @@ and no `Level` compound is malformed.
 The column becomes a 16 × height × 16 Java structure whose local (0,0,0) is world `(x*16, yPos*16, z*16)`.
 Sections not listed are air. `keepPacked` and the position tags are dropped from block entities.
 
+### Java 26.4
+
+Read from the official 26.4 server jar (class and constant names only; no code copied): `SerializableChunkData`,
+`Strategy`, and the data fixer `MoveNoiseBiomesFix`, which runs at DataVersion **5116** (a 26.4 snapshot). From there:
+
+| Before | 26.4 |
+|---|---|
+| `Status` | `status` |
+| section `biomes`: 4 × 4 × 4 cells | section `noise_biomes`: the same data |
+| — | section `biomes`: **one biome per block** (16 × 16 × 16, index `y * 256 + z * 16 + x`), the same palette and packing |
+| `below_zero_retrogen` | `retrogen` (`target_status`, `has_below_zero_retrogen`) |
+
+When 26.4 opens an older world, the fixer sets its finished chunks back to the status `minecraft:noise_biomes` with
+`retrogen.target_status` `minecraft:full`, until the game has computed their per-block biomes. The blocks of such a chunk
+are complete, so Bridger reads it as finished, with the biomes of its cells, unless `has_below_zero_retrogen` says that
+its 1.18 underground is still missing. Written chunks have both `biomes` and `noise_biomes` from DataVersion 5116 and the
+old form below it. `level.dat`, entities, saved data and the block entities Bridger writes did not change.
+
 ## Old worlds
 
 Every layout since McRegion is read (`chunk_codec.cpp`, `java_world.cpp`; data and rules in
@@ -94,7 +113,7 @@ version numbers: a `Level` compound means pre-1.18; inside it a section `Palette
 | 1.2 – 1.12 | `region/*.mca` | `Level` | per section `Blocks` (4096) + `Data` + optional `Add`, index `y*256 + z*16 + x` | `Biomes` 256 bytes |
 | 1.13 – 1.14 | `region/*.mca` | `Level` | per section `Palette` + `BlockStates` | `Biomes` 256 ints |
 | 1.15 – 1.17 | `region/*.mca` | `Level` | same | `Biomes` 1024 ints |
-| 1.18 + | `region/*.mca` (26.1+: `dimensions/…`) | root | `sections[].block_states` | `sections[].biomes` |
+| 1.18 + | `region/*.mca` (26.1+: `dimensions/…`) | root | `sections[].block_states` | `sections[].biomes` (26.4: per block) |
 
 Sources: [1][2][5]; McRegion and Anvil index orders [6]; nibble order, the 1.13 packing and the biome arrays
 from Chunker's Java readers [7] (`JavaChunkReader`, `PaletteUtil`, `v1_13`/`v1_15` `ColumnReader`), checked with
@@ -189,10 +208,11 @@ Code: `src/formats/java/anvil/anvil_writer.cpp`, pipeline `convert_bedrock_world
 
 - **Layout:** the Java 26.1+ folder layout: `level.dat`, `data/minecraft/world_gen_settings.dat`,
   `dimensions/minecraft/overworld/region/r.<x>.<z>.mca`.
-- **Chunks** (DataVersion 5023): `xPos`, `yPos` (−4), `zPos`, `Status` `minecraft:full`, `LastUpdate` 0,
+- **Chunks** (the target's DataVersion, 5136 by default): `xPos`, `yPos` (−4), `zPos`, `Status` (26.4: `status`) `minecraft:full`, `LastUpdate` 0,
   `InhabitedTime` 0, `isLightOn` 0 (no light data is written, so the game computes it), 24 `sections` (Y −4..19),
   each with `block_states` (`{id, properties}` palette; `data` packed with `max(4, bits)` bits, no spanning, omitted
-  for one entry) and `biomes` (4 × 4 × 4 cells: the biome at each cell's lowest corner; `ceil(log2)` bits),
+  for one entry) and `biomes` (4 × 4 × 4 cells: the biome at each cell's lowest corner; `ceil(log2)` bits; from 26.4 these are
+  `noise_biomes` and `biomes` is per block),
   `block_entities` (absolute `x/y/z`, `id`, `keepPacked` 0), and an empty `structures` compound. Heightmaps are not
   written; whether the game rebuilds them for full chunks is part of the in-game check.
 - **Region files:** chunks zlib-compressed (type 2), padded to 4 KiB sectors in slot order; a payload over 255
@@ -214,12 +234,13 @@ Code: `src/formats/java/anvil/anvil_writer.cpp`, pipeline `convert_bedrock_world
 ## Limits we enforce on input
 
 - Decompression and NBT limits as everywhere (`io::DecompressLimits`, `io::nbt::NbtLimits`).
-- Section Y range ≤ 256 sections; palettes ≤ 4096 block entries, ≤ 64 biome entries; packed arrays must be
+- Section Y range ≤ 256 sections; palettes ≤ 4096 block entries, ≤ 64 biome entries (4096 from 26.4); packed arrays must be
   long enough; every index must be inside its palette.
 - Location entries must point inside the file and after the header; payload lengths must fit their sectors.
 
 ## Open questions
 
+- Java 26.4: a written world and a world saved by 26.4 are not yet checked in the game (`docs/testing.md`).
 - Written worlds open in Java 26.3 with correct blocks, light and chests: **passed** in the 2026-10-12 in-game run
   (`docs/testing.md`), including the seed check of the checklist.
 - Java 26.3 world with real terrain: not yet tested (needs a world saved by the game; the Mojang server

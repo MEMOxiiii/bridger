@@ -303,24 +303,36 @@ Result<BedrockColumn> BedrockWorldReader::read_column(ChunkPos pos, std::shared_
     const std::string where = "chunk " + std::to_string(pos.x) + "," + std::to_string(pos.z);
 
     // Palette entry (raw LE NBT) -> pinned-palette index; unknown entries read as air and are counted.
-    std::unordered_map<std::string, u32> resolved;
+    struct Resolved {
+        u32 state = 0;
+        u64* issue = nullptr; // the count of an entry not resolved exactly (map nodes never move)
+    };
+    std::unordered_map<std::string, Resolved> resolved;
     auto resolve = [&](const std::vector<u8>& raw, u64 uses) -> u32 {
         const std::string k(raw.begin(), raw.end());
-        if (const auto it = resolved.find(k); it != resolved.end()) return it->second;
-        u32 v = air;
+        if (const auto it = resolved.find(k); it != resolved.end()) {
+            if (it->second.issue) *it->second.issue += uses;
+            return it->second.state;
+        }
+        Resolved v{air};
         std::string name = "?";
         if (auto doc = io::nbt::NbtDocument::parse(raw, Endian::Little)) {
             const NbtCompoundView e = doc->root().entries();
             const auto val = e.find("val").as_short();
             if (const auto id = e.find(kLegacyIdEntryKey).as_int()) name = "legacy id " + std::to_string(*id) + ":" + std::to_string(val.value_or(0));
             else name = std::string(e.find("name").as_string().value_or("?")) + (val ? ":" + std::to_string(*val) : "");
-            if (const auto idx = lookup(e)) v = *idx;
-            else out.unknown_blocks[name] += uses;
+            if (const auto state = lookup(e)) {
+                v.state = state->id;
+                if (state->approximate) v.issue = &out.approximate_blocks[name];
+            } else {
+                v.issue = &out.unknown_blocks[name];
+            }
         } else {
-            out.unknown_blocks["(unreadable palette entry)"] += uses;
+            v.issue = &out.unknown_blocks["(unreadable palette entry)"];
         }
+        if (v.issue) *v.issue += uses;
         resolved.emplace(k, v);
-        return v;
+        return v.state;
     };
 
     std::array<u32, kSectionVolume> values{};
@@ -511,7 +523,7 @@ std::optional<std::array<u32, kSectionVolume>> BedrockWorldReader::read_subchunk
     std::vector<u32> map(layer.palette.size(), air);
     for (usize p = 0; p < layer.palette.size(); ++p)
         if (auto doc = io::nbt::NbtDocument::parse(layer.palette[p], Endian::Little))
-            map[p] = lookup(doc->root().entries()).value_or(air);
+            map[p] = lookup(doc->root().entries()).value_or(air).id;
     std::array<u32, kSectionVolume> out{};
     for (usize i = 0; i < kSectionVolume; ++i) out[i] = layer.indices[i] < map.size() ? map[layer.indices[i]] : air;
     return out;

@@ -57,8 +57,10 @@ public:
     // (string id, data) -> its 1.12 state, upgraded; data values the table lacks use data 0.
     [[nodiscard]] std::optional<UpgradedState> from_legacy(std::string_view id, i32 data) const;
     [[nodiscard]] std::optional<UpgradedState> from_legacy_id(i32 numeric_id, i32 data) const;
-    // Any of the three entry forms above; nullopt if the entry is malformed or its legacy id unknown.
-    [[nodiscard]] std::optional<UpgradedState> from_entry(io::nbt::NbtCompoundView entry) const;
+    // Any of the three entry forms above, as the candidate readings to try in order (empty: malformed or unknown legacy
+    // id). Files made outside the game mix the forms: an entry can have both `states` and `val`, or a `val` on a block
+    // newer than data values. `states` decides unless it is empty while `val` is not 0; the other form comes second.
+    [[nodiscard]] std::vector<UpgradedState> from_entry(io::nbt::NbtCompoundView entry) const;
 
     [[nodiscard]] usize schema_count() const noexcept;
     [[nodiscard]] i32 latest_version() const noexcept;

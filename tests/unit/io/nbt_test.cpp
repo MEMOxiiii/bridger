@@ -106,6 +106,29 @@ TEST_CASE("Zero-copy views read every tag type", "[io][nbt]") {
     CHECK(names.back() == "a_after_z");
 }
 
+TEST_CASE("Wrapped values of mixed lists are unwrapped", "[io][nbt]") {
+    NbtWriter w(Endian::Big);
+    w.begin_root_compound();
+    w.begin_list("list", TagType::Compound, 4);
+    w.begin_compound(); w.write_string("", "wrapped"); w.end_compound();
+    w.begin_compound(); w.write_string("id", "plain"); w.end_compound();
+    w.begin_compound(); w.write_string("", "a"); w.write_int("b", 1); w.end_compound(); // two entries: not a wrapper
+    w.begin_compound(); w.end_compound();
+    w.end_list();
+    w.end_compound();
+    const auto bytes = std::move(w).finish();
+    REQUIRE(bytes);
+    const auto doc = NbtDocument::parse(*bytes, Endian::Big);
+    REQUIRE(doc);
+    const NbtListView list = doc->root().entries().find("list").items();
+    CHECK(list.at(0).unwrapped().as_string() == "wrapped");
+    CHECK(list.at(1).unwrapped().is(TagType::Compound));
+    CHECK(list.at(2).unwrapped().is(TagType::Compound));
+    CHECK(list.at(3).unwrapped().is(TagType::Compound));
+    CHECK(doc->root().unwrapped().is(TagType::Compound));
+    CHECK_FALSE(NbtView{}.unwrapped());
+}
+
 TEST_CASE("Every truncation of a valid document is rejected without crashing", "[io][nbt]") {
     const auto bytes = test::read_file(test::data_path("nbt/all_types_be.nbt"));
     for (usize len = 0; len < bytes.size(); ++len) {

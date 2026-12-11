@@ -117,12 +117,12 @@ void BM_ChunkDecode(benchmark::State& state) {
 BENCHMARK(BM_ChunkDecode)->Unit(benchmark::kMillisecond);
 
 // Java chunk writing (Bedrock world -> Java world): encode a decoded column back to NBT and
-// zlib-compress it as the region writer does.
+// zlib-compress it as the region writer does; from 26.4 (5136) with biomes per block.
 void BM_ChunkEncode(benchmark::State& state) {
     const auto chunk = make_chunk();
     const auto decoded = formats::java::decode_chunk(chunk, std::make_shared<BlockStateRegistry>(), std::make_shared<BiomeRegistry>()).value();
     for (auto _ : state) {
-        auto nbt = formats::java::encode_chunk(decoded.column, decoded.pos, decoded.min_y, 5023);
+        auto nbt = formats::java::encode_chunk(decoded.column, decoded.pos, decoded.min_y, static_cast<i32>(state.range(0)));
         if (!nbt) state.SkipWithError("encode failed");
         formats::java::RegionWriter region(0, 0);
         if (!region.add(0, 0, *nbt)) state.SkipWithError("compress failed");
@@ -130,7 +130,7 @@ void BM_ChunkEncode(benchmark::State& state) {
     }
     state.counters["chunks/s"] = benchmark::Counter(static_cast<double>(state.iterations()), benchmark::Counter::kIsRate);
 }
-BENCHMARK(BM_ChunkEncode)->Unit(benchmark::kMillisecond);
+BENCHMARK(BM_ChunkEncode)->Arg(5023)->Arg(5136)->Unit(benchmark::kMillisecond);
 
 void BM_ChunkDecodeTranslateWrite(benchmark::State& state) {
     const auto chunk = make_chunk();

@@ -11,6 +11,7 @@
 #include <bridger/io/nbt/tag.hpp>
 
 #include <functional>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -23,12 +24,29 @@ namespace bridger::formats::bedrock {
 [[nodiscard]] Result<std::vector<u8>> write_mcstructure(const Structure& structure, u32 air_state,
                                                         const StateNbtFn& state_nbt);
 
-// Resolves a palette entry {name, states, version} to a Bedrock state id, or nullopt.
-using StateLookupFn = std::function<std::optional<u32>(io::nbt::NbtCompoundView entry)>;
+// A palette entry resolved to a Bedrock state id. `approximate`: the block is known but not this state of it, so this
+// is the closest one (reported as lossy).
+struct ResolvedState {
+    u32 id = 0;
+    bool approximate = false;
+    ResolvedState(u32 state, bool approx = false) noexcept : id(state), approximate(approx) {} // NOLINT: implicit on purpose
+};
+
+// Resolves a palette entry {name, states, version} to a Bedrock state, or nullopt (an unknown block).
+using StateLookupFn = std::function<std::optional<ResolvedState>(io::nbt::NbtCompoundView entry)>;
+
+// Blocks of a palette entry that could not be resolved exactly.
+struct PaletteIssue {
+    static constexpr usize kMaxExamples = 8;
+    u64 count = 0;
+    std::vector<BlockPos> examples; // the first few positions
+};
 
 struct McStructureFile {
     Structure structure;
-    std::vector<std::string> warnings; // unknown states, structure void, ...
+    std::vector<std::string> warnings; // structure void, extra layers
+    std::map<std::string, PaletteIssue> unknown_blocks;     // by block name: read as air
+    std::map<std::string, PaletteIssue> approximate_blocks; // by block name: read as the block's closest state
     std::array<i32, 3> world_origin{0, 0, 0};
     i32 block_version = 0; // highest palette entry "version" (packed major.minor.patch.revision); 0: none
 };

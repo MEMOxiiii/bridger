@@ -79,6 +79,7 @@ std::string json_quote(std::string_view s) {
 // A text value in pinned form (String = literal text, or a component compound) as a JSON string for releases
 // before 1.21.5; compounds other than {text} are reduced to their text (reported by the caller).
 std::string text_json(NbtView v, bool* lossy) {
+    v = v.unwrapped();
     if (const auto s = v.as_string()) return json_quote(io::nbt::mutf8_to_utf8(*s).value_or(""));
     if (v.is(TagType::Compound)) {
         const auto t = v.entries().find("text").as_string();
@@ -492,7 +493,8 @@ std::optional<std::vector<u8>> downgrade_java_block_entity(const BlockEntity& be
         } else if ((k == "front_text" || k == "back_text") && target.data_version < kSignFaces) {
             if (k == "back_text") {
                 bool any = false;
-                for (const NbtView m : e.value.entries().find("messages").items()) {
+                for (const NbtView wrapped : e.value.entries().find("messages").items()) {
+                    const NbtView m = wrapped.unwrapped();
                     const auto s = m.as_string();
                     if ((s && !s->empty() && *s != "\"\"") || m.is(TagType::Compound)) any = true;
                 }

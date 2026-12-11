@@ -8,7 +8,7 @@ Bridger is a desktop tool for Windows, Linux and macOS, written in C++20, that c
 formats (`.schem`, `.schematic`, `.litematic`, structure `.nbt`, Anvil worlds) and Bedrock formats
 (`.mcstructure`, `.mcworld`), and renders them in 3D. Speed is a core feature, and every speed claim needs a
 benchmark behind it. A conversion must never corrupt or silently lose user data.
-**Released: 1.3.0. Current phase: after 1.0 (items and block entities in both directions, the Nether and the End,
+**Released: 1.4.0. Current phase: after 1.0 (items and block entities in both directions, the Nether and the End,
 item frames, paintings and the player, the self-updater, the command line and the desktop app on Linux and macOS),
 on top of the Vulkan viewer and the desktop app (ADR 0009 on Windows, ADR 0010 on Linux and macOS).** All
 automated checks pass; the in-game and app checklists (`docs/testing.md`) gate release 0.4.0. Phase 0.5's questions are folded
@@ -37,7 +37,7 @@ in `src/app/ui`.
 | Lint | `clang-tidy -p build\msvc-debug <file.cpp>` |
 | Profile | configure with `-DBRIDGER_ENABLE_TRACY=ON`, then connect the Tracy GUI |
 | UI in a browser | `cd src/app/ui && npm run dev` (mock bridge; `#convert`, `#done`, `#report`, ... show states) |
-| Screenshot | `build\msvc-release\bin\bridger.exe render <file or world> out.png` (needs the 26.3 client jar) |
+| Screenshot | `build\msvc-release\bin\bridger.exe render <file or world> out.png` (needs the 26.4 client jar) |
 | App smoke test | `bridger-gui --smoke-test=2 <file>`: starts, waits for the interface and the 3D preview's first frame, prints a summary, exit code 0 when all came up (`BRIDGER_SMOKE_SCREENSHOT=<png>`: the window's own picture on Linux). `BRIDGER_VULKAN_VALIDATION=1`: Vulkan validation layers |
 
 clang-cl presets need the VS component "C++ Clang Compiler for Windows" (Microsoft.VisualStudio.Component.VC.Llvm.Clang).
@@ -162,6 +162,7 @@ additions to it are recorded here as required:
 - `translate/bedrock_upgrade.hpp` (+ `.cpp`), `src/translate/data/bedrock-upgrade.nbt` and
   `tools/mapgen/build_bedrock_upgrade.py`: upgrading block states of old Bedrock worlds (BedrockBlockUpgradeSchema, CC0).
 - `tests/data/javaworld/`: generated Java worlds (`generate_test_data.py`, `generate_java_world`).
+- `tests/unit/convert/mcstructure_palette_test.cpp`: `.mcstructure` palette entries that do not match the pinned palette.
 - `formats/java/java_writers.hpp` (+ `.cpp`): the `.schem`/`.nbt`/`.litematic` writers share palette and block
   entity code, so they live in one file instead of one per reader. `formats/java/anvil/anvil_writer.hpp`: chunk,
   region, level.dat and world_gen_settings.dat writing. `formats/bedrock/mcworld/bedrock_world_reader.hpp`.
@@ -242,7 +243,7 @@ the deliberate exceptions.)
 
 ## Pinned game versions
 
-From `docs/versions.md`: **Java Edition 26.3** and **Bedrock Edition 26.52**. Other versions are added one at a
+From `docs/versions.md`: **Java Edition 26.4** and **Bedrock Edition 26.70**. Other versions are added one at a
 time (Phase 9).
 
 ## How to add a new format (checklist)

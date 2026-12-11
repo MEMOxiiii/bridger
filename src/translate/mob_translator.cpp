@@ -4,7 +4,7 @@
 //    Color2, Size, Sheared, Chested, Saddled, IsTamed, OwnerNew, Sitting, Attributes, Armor, Mainhand, Offhand, Item,
 //    Age, Health, Pose): minecraft.wiki "Bedrock Edition level format/Entity format", checked against actors in worlds
 //    the game saved (26.x): five Armor slots, health as {Base, Current, DefaultMax, DefaultMin, Max, Min, Name};
-//  - Bedrock variant numbers and the "definitions"/"properties" of each mob: Mojang/bedrock-samples v1.26.50.4
+//  - Bedrock variant numbers and the "definitions"/"properties" of each mob: Mojang/bedrock-samples v1.26.70.3
 //    behavior_pack/entities (component groups such as sheep_gray {color 7}, base_creamy {variant 1}, mason {variant 13});
 //  - Java tags: minecraft.wiki "Entity format" (1.21.5+: equipment, fall_distance, CustomName as a text component) and
 //    the 26.3 server's registries (cat/wolf/frog/pig/cow/chicken variants, villager professions and types).

@@ -92,6 +92,10 @@ public:
     [[nodiscard]] NbtListView items() const noexcept;
     [[nodiscard]] NbtCompoundView entries() const noexcept;
 
+    // Java 1.21.5+ stores a list of mixed types as a list of compounds in which the other values are wrapped as
+    // {"": value} (docs/formats/nbt.md, "Mixed lists"). The wrapped value, or this view if it is not a wrapper.
+    [[nodiscard]] NbtView unwrapped() const noexcept;
+
     [[nodiscard]] const u8* payload() const noexcept { return payload_; }
     // Bytes of this payload in the source buffer (computed by skipping).
     [[nodiscard]] std::span<const u8> payload_bytes() const noexcept;

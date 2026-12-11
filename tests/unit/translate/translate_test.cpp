@@ -44,12 +44,21 @@ io::nbt::NbtDocument parse(const RawNbt& raw) {
 
 TEST_CASE("Embedded mapping data matches the pinned versions", "[translate]") {
     const MappingData& m = mapping();
-    CHECK(m.java_version() == "26.3");
-    CHECK(m.java_data_version() == 5023);
-    CHECK(m.bedrock_version() == "26.50");
+    CHECK(m.java_version() == "26.4");
+    CHECK(m.java_data_version() == 5136);
+    CHECK(m.bedrock_version() == "26.70");
     CHECK(m.bedrock_block_version() == 18168865);
-    CHECK(m.java_state_count() == 35723);
-    CHECK(m.bedrock_state_count() == 22091);
+    CHECK(m.java_state_count() == 37840);
+    CHECK(m.bedrock_state_count() == 25047);
+}
+
+TEST_CASE("The blocks of Java 26.4 map to Bedrock 26.70", "[translate]") {
+    CHECK(bedrock_of("minecraft:brittle_ice").name == "minecraft:brittle_ice");
+    CHECK(bedrock_of("minecraft:snow_bricks").name == "minecraft:snow_bricks");
+    const auto& slab = bedrock_of("minecraft:calcite_slab[type=top,waterlogged=false]");
+    CHECK(slab.name == "minecraft:calcite_slab");
+    CHECK(prop(slab, "minecraft:vertical_half") == "top");
+    CHECK(bedrock_of("minecraft:calcite_slab[type=double,waterlogged=false]").name == "minecraft:calcite_double_slab");
 }
 
 TEST_CASE("Java states map to the source-defined Bedrock states", "[translate]") {
@@ -109,7 +118,7 @@ TEST_CASE("Items and biomes", "[translate]") {
 TEST_CASE("Translation: palette stage, waterlogging, context rules and report", "[translate]") {
     auto blocks = std::make_shared<BlockStateRegistry>();
     auto biomes = std::make_shared<BiomeRegistry>();
-    auto java = Structure::create(blocks, biomes, {20, 2, 3}, {Edition::Java, 5023});
+    auto java = Structure::create(blocks, biomes, {20, 2, 3}, {Edition::Java, 5136});
     REQUIRE(java);
     auto set = [&](BlockPos p, std::string_view s) { java->set_block(p, blocks->intern(*BlockState::parse(s))); };
     set({0, 0, 0}, "minecraft:chest[facing=south,type=single,waterlogged=true]");
@@ -163,7 +172,7 @@ TEST_CASE("Translation: palette stage, waterlogging, context rules and report", 
 
 TEST_CASE("Marker fallback makes unmapped blocks visible", "[translate]") {
     auto blocks = std::make_shared<BlockStateRegistry>();
-    auto java = Structure::create(blocks, std::make_shared<BiomeRegistry>(), {1, 1, 1}, {Edition::Java, 5023});
+    auto java = Structure::create(blocks, std::make_shared<BiomeRegistry>(), {1, 1, 1}, {Edition::Java, 5136});
     REQUIRE(java);
     java->set_block({0, 0, 0}, blocks->intern(*BlockState::parse("examplemod:thing")));
     ConversionReport report;

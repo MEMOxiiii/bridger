@@ -5,7 +5,7 @@ old Bedrock worlds and structures to the pinned Bedrock palette (docs/formats/be
 
 Source: opencollab-incubator/BedrockBlockUpgradeSchema (CC0-1.0, formerly pmmp/BedrockBlockUpgradeSchema),
 pinned by commit below:
-  nbt_upgrade_schema/*.json + 0351_1.26.40_to_1.26.50.json   state upgrade schemas, one per game version step
+  nbt_upgrade_schema/*.json                          state upgrade schemas, one per game version step
   block_legacy_id_map.json                                   numeric block id <-> string id (up to 1.16)
   id_meta_to_nbt/1.12.0.bin                                  (string id, meta) -> 1.12 block state NBT
 
@@ -27,11 +27,11 @@ import sys
 import urllib.request
 from pathlib import Path
 
-COMMIT = "4e874a162c4d41a9db7df72980e97849d6942d5d"  # "Bedrock 1.26.50", 2026-09-18
+COMMIT = "0686edd229b93e9318579ce819d031eb8319a33b"  # "Added schema for 1.26.70", 2026-12-11
 BASE = f"https://raw.githubusercontent.com/opencollab-incubator/BedrockBlockUpgradeSchema/{COMMIT}/"
 API = f"https://api.github.com/repos/opencollab-incubator/BedrockBlockUpgradeSchema/contents/nbt_upgrade_schema?ref={COMMIT}"
-# Committed at the repository root instead of nbt_upgrade_schema/ in this commit; listed explicitly.
-EXTRA_SCHEMAS = ["0351_1.26.40_to_1.26.50.json"]
+# Schemas outside nbt_upgrade_schema/ (the 26.50 commit had one at the repository root), listed explicitly.
+EXTRA_SCHEMAS = []
 OUT = Path(__file__).resolve().parents[2] / "src" / "translate" / "data" / "bedrock-upgrade.nbt"
 
 

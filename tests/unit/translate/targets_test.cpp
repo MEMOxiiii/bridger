@@ -44,8 +44,8 @@ RawNbt be_nbt(const std::function<void(io::nbt::NbtWriter&)>& body) {
 } // namespace
 
 TEST_CASE("Target lists cover every Java release from 1.18 and every Bedrock version from 1.18.30", "[translate][targets]") {
-    REQUIRE(java().targets().size() == 32);
-    CHECK(java().pinned().name == "26.3");
+    REQUIRE(java().targets().size() == 33);
+    CHECK(java().pinned().name == "26.4");
     CHECK(java().pinned().data_version == static_cast<i32>(mapping().java_data_version()));
     CHECK(java().targets().back().name == "1.18");
     CHECK(java().find("1.20.1")->data_version == 3465);
@@ -54,8 +54,8 @@ TEST_CASE("Target lists cover every Java release from 1.18 and every Bedrock ver
         REQUIRE(r);
         CHECK(r->data_version == t.data_version); // Mojang's data generator agrees with the release table
     }
-    REQUIRE(bedrock().targets().size() == 37);
-    CHECK(bedrock().pinned().name == "26.50");
+    REQUIRE(bedrock().targets().size() == 39);
+    CHECK(bedrock().pinned().name == "26.70");
     CHECK(bedrock().pinned().block_version == static_cast<i32>(mapping().bedrock_block_version()));
     CHECK(bedrock().targets().back().name == "1.18.30");
     const BedrockTarget* b = bedrock().find("1.20.80");
@@ -94,7 +94,7 @@ TEST_CASE("Java states are respelled or reported for older releases", "[translat
 
 TEST_CASE("Java block entities take the target's format", "[translate][targets]") {
     auto blocks = std::make_shared<BlockStateRegistry>();
-    auto s = *Structure::create(blocks, std::make_shared<BiomeRegistry>(), Extent{4, 1, 1}, {Edition::Java, 5023});
+    auto s = *Structure::create(blocks, std::make_shared<BiomeRegistry>(), Extent{4, 1, 1}, {Edition::Java, 5136});
     s.set_block({0, 0, 0}, blocks->intern(*BlockState::parse("minecraft:chest[facing=north,type=single,waterlogged=false]")));
     s.set_block({1, 0, 0}, blocks->intern(*BlockState::parse("minecraft:oak_sign[rotation=0,waterlogged=false]")));
     s.set_block({2, 0, 0}, blocks->intern(*BlockState::parse("minecraft:red_banner[rotation=0]")));
@@ -231,22 +231,22 @@ TEST_CASE("Worlds convert to another version of the same edition, down and back 
         return convert::convert(o);
     };
 
-    // Java world -> Java 1.18.2 (the old level.dat era) -> Java 26.3 (the dimensions/ layout).
+    // Java world -> Java 1.18.2 (the old level.dat era) -> Java 26.4 (the dimensions/ layout).
     const auto down = run(test::data_path("javaworld/basic"), dir.path / "java_1_18_2", "1.18.2");
     REQUIRE(down);
     CHECK(down->target_version == "Java 1.18.2");
     const auto old_world = formats::java::open_java_world(dir.path / "java_1_18_2");
     REQUIRE(old_world);
     CHECK(old_world->level.data_version == 2975);
-    const auto up = run(dir.path / "java_1_18_2", dir.path / "java_26_3", "26.3");
+    const auto up = run(dir.path / "java_1_18_2", dir.path / "java_26_4", "26.4");
     REQUIRE(up);
     CHECK(up->blocks == down->blocks);
     CHECK(up->chunks == down->chunks);
-    const auto new_world = formats::java::open_java_world(dir.path / "java_26_3");
+    const auto new_world = formats::java::open_java_world(dir.path / "java_26_4");
     REQUIRE(new_world);
-    CHECK(new_world->level.data_version == 5023);
+    CHECK(new_world->level.data_version == 5136);
 
-    // Bedrock world -> Bedrock 1.19.80 -> Bedrock 26.50.
+    // Bedrock world -> Bedrock 1.19.80 -> Bedrock 26.70.
     REQUIRE(run(test::data_path("javaworld/basic"), dir.path / "pinned.mcworld", ""));
     const auto bdown = run(dir.path / "pinned.mcworld", dir.path / "b_1_19_80.mcworld", "1.19.80");
     REQUIRE(bdown);
@@ -256,7 +256,7 @@ TEST_CASE("Worlds convert to another version of the same edition, down and back 
         REQUIRE(r);
         CHECK(r->level().last_opened_version == std::vector<i32>{1, 19, 80, 0, 0});
     }
-    const auto bup = run(dir.path / "b_1_19_80.mcworld", dir.path / "b_26_50.mcworld", "26.50");
+    const auto bup = run(dir.path / "b_1_19_80.mcworld", dir.path / "b_26_70.mcworld", "26.70");
     REQUIRE(bup);
     CHECK(bup->blocks == bdown->blocks);
     CHECK(bup->chunks == bdown->chunks);
@@ -296,7 +296,7 @@ TEST_CASE("Every Bedrock state written for an older version reads back as itself
             REQUIRE(doc);
             const auto back = lookup(doc->root().entries());
             ++checked;
-            if (back != i) {
+            if (!back || back->approximate || back->id != i) {
                 ++differ;
                 if (example.empty()) example = std::string(mapping().bedrock(i).name);
             }
@@ -333,4 +333,22 @@ TEST_CASE("Every pinned Java block has a substitute in every target", "[translat
     CHECK(down("minecraft:red_wool_slab[type=bottom,waterlogged=false]", "26.1") == "minecraft:red_wool");
     CHECK(down("minecraft:mangrove_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]", "1.18.2") ==
           "minecraft:jungle_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]");
+}
+
+TEST_CASE("States older Bedrock versions compute from the neighbours are dropped without a report", "[translate][targets]") {
+    std::vector<BedrockStateIndex> states; // connected redstone wire, chorus plants and fire, locked repeaters
+    for (BedrockStateIndex i = 0; i < mapping().bedrock_state_count(); ++i) {
+        const std::string_view n = mapping().bedrock(i).name;
+        if (n == "minecraft:redstone_wire" || n == "minecraft:chorus_plant" || n == "minecraft:unpowered_repeater") states.push_back(i);
+    }
+    auto s = *Structure::create(std::make_shared<BlockStateRegistry>(), std::make_shared<BiomeRegistry>(),
+                                Extent{static_cast<u32>(states.size()), 1, 1}, {Edition::Bedrock, 0});
+    for (usize i = 0; i < states.size(); ++i) s.set_block({static_cast<i32>(i), 0, 0}, states[i]);
+    ConversionReport report;
+    REQUIRE(rewrite_for_bedrock_target(s, bedrock(), *bedrock().find("26.50"), mapping(), report));
+    CHECK(report.total() == 0);
+    for (usize i = 0; i < states.size(); ++i) {
+        const auto kind = bedrock().resolve(*bedrock().find("26.50"), s.block({static_cast<i32>(i), 0, 0})).kind;
+        CHECK((kind == BedrockTargets::Written::Kind::Same || kind == BedrockTargets::Written::Kind::Respelled));
+    }
 }

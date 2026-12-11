@@ -14,7 +14,7 @@ export function TexturesOffer({ compact = false }: { compact?: boolean }) {
     if (bar.current) gsap.to(bar.current, { scaleX: t.fraction, duration: dur(0.3), ease: 'power2.out' })
   }, [t.fraction])
   if (!assets || assets.ok || !assets.can_download) return null
-  const version = assets.java_version ?? '26.3'
+  const version = assets.java_version ?? '26.4'
 
   if (t.phase === 'running')
     return (

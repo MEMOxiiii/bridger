@@ -21,9 +21,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 CACHE = HERE / "sources" / "cache" / "bedrock-palettes"
-COMMIT = "5d95b15eb5e9407d486fad9329315fec571f961d"
+COMMIT = "a52b6d7ced724f5605126c4bbc431ddad3e5c09c"
 # Item renames per version: opencollab-incubator/BedrockItemUpgradeSchema (CC0), pinned.
-ITEM_COMMIT = "7f551f625fee3be0c8d33be1fee295c7ec6a277e"
+ITEM_COMMIT = "146507e04e03c75751ffb14eaa8b8ac832b9a754"
 ITEM_API = f"https://api.github.com/repos/opencollab-incubator/BedrockItemUpgradeSchema/contents/id_meta_upgrade_schema?ref={ITEM_COMMIT}"
 ITEM_RAW = f"https://raw.githubusercontent.com/opencollab-incubator/BedrockItemUpgradeSchema/{ITEM_COMMIT}/id_meta_upgrade_schema/"
 API = f"https://api.github.com/repos/opencollab-incubator/BedrockBlockPaletteArchive/contents/?ref={COMMIT}"

@@ -26,6 +26,7 @@ struct JavaChunk {
 };
 
 inline constexpr i32 kFirstFlatteningChunkDataVersion = 2860; // Java 1.18 (21w43a+) section layout
+inline constexpr i32 kBlockBiomesDataVersion = 5116; // Java 26.4 (a snapshot): per-block biomes, "status" (MoveNoiseBiomesFix)
 
 // Entities of a chunk from Java 1.17's entity region files (entities/r.<x>.<z>.mca: {DataVersion, Position, Entities}),
 // as core Entity values: id, position relative to the column at (pos.x*16, min_y, pos.z*16), and the whole compound

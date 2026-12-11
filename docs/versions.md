@@ -1,28 +1,28 @@
 # Pinned game versions
 
 The mapping data (`.brmap`) translates between **one pinned Java version and one pinned Bedrock version**: the latest
-stable release of each when Phase 0 started (2026-10-11). Files from older versions are read and upgraded to the
+stable release of each (moved to 26.4 / 26.70 on 2026-12-11; 26.3 / 26.52 before). Files from older versions are read and upgraded to the
 pinned versions, and output can be written for older versions ("Target versions" below).
 
 | Edition | Version | Released | How it was confirmed |
 |---|---|---|---|
-| Java Edition | **26.3** ("Wilderness Bound" game drop) | 2026-09-15 | Mojang's launcher manifest `piston-meta.mojang.com/mc/game/version_manifest_v2.json`: `latest.release = "26.3"` (checked 2026-10-11) |
-| Bedrock Edition | **26.52** (hotfix of the 26.50 "Wilderness Bound" release) | 2026-09-25 | minecraft.wiki "Bedrock Edition version history" lists 26.52 as the latest release (checked 2026-10-11) |
+| Java Edition | **26.4** | 2026-12-08 | Mojang's launcher manifest `piston-meta.mojang.com/mc/game/version_manifest_v2.json`: `latest.release = "26.4"` (checked 2026-12-10) |
+| Bedrock Edition | **26.70** | 2026-12-08 | minecraft.wiki "Bedrock Edition version history" lists 26.70 as the latest release (checked 2026-12-10) |
 
-## Numbers still to record
+## Recorded numbers
 
-These identifiers are part of the formats Bridger reads and writes. Fill them in from authoritative sources
-**before** the phase that needs them. Do not guess them.
+These identifiers are part of the formats Bridger reads and writes. They come from authoritative sources; do not
+guess them.
 
 | Value | Needed in | Source to use | Value |
 |---|---|---|---|
-| Java `DataVersion` for 26.3 | `.schem`, mapping data | `version.json` (`world_version`) inside the official 26.3 server jar | **5023** |
-| Java block state count | mapping data | Mojang data generator `--reports` (`blocks.json`) | **35,723** (1,286 blocks) |
-| Bedrock block-state `version` (palette NBT) | world writer | Bedrock 26.50 block palette (GeyserMC, `docs/adr/0007`) | **18168865** |
+| Java `DataVersion` for 26.4 | `.schem`, mapping data | `version.json` (`world_version`) inside the official 26.4 server jar | **5136** |
+| Java block state count | mapping data | Mojang data generator `--reports` (`blocks.json`) | **37,840** (1,311 blocks) |
+| Bedrock block-state `version` (palette NBT) | world writer | Bedrock 26.70 block palette (GeyserMC, `docs/adr/0007`) | **18168865** |
 | Bedrock `StorageVersion` / level.dat header | world writer | minecraft.wiki; Chunker | **10** |
-| Bedrock `NetworkVersion` | level.dat | Chunker `BedrockDataVersion.V1_26_50` | **2192** |
-| `lastOpenedWithVersion` / `MinimumCompatibleClientVersion` | level.dat | Chunker | **[1, 26, 50, 0, 0]** |
-| Bedrock chunk `Version` key (`0x2C`) | world writer | Chunker writer chain for 26.50 | **42** |
+| Bedrock `NetworkVersion` | level.dat | Chunker `BedrockDataVersion`; GeyserMC `BlockRegistryPopulator` (`Bedrock_v2259`) | **2259** |
+| `lastOpenedWithVersion` / `MinimumCompatibleClientVersion` | level.dat | Chunker | **[1, 26, 70, 0, 0]** |
+| Bedrock chunk `Version` key (`0x2C`) | world writer | Chunker writer chain (unchanged since 1.21.120) | **42** |
 
 Values marked ⚠ in `docs/formats/bedrock-world.md` are confirmed by the in-game checklist.
 
@@ -52,18 +52,20 @@ cannot hold. Nothing is dropped silently.
 
 | Edition | Targets | Block data | Checked |
 |---|---|---|---|
-| Java | every release 1.18 – 26.3 (32) | `blocks.json` and `registries.json` (items) of every release from **Mojang's own data generator** run on each official server jar (`tools/mapgen/build_java_targets.py` → `src/translate/data/java-targets.nbt`) | 26.3 in game; the others against their block data |
-| Bedrock | every release 1.18.30 – 26.50 (37) | each version's block palette from **BedrockBlockPaletteArchive** (CC0), every state upgraded with Bridger's own upgrader to get an exact map pinned → target (`build_bedrock_targets.py`, `bridger_targetgen` → `bedrock-targets.nbt`); item renames from **BedrockItemUpgradeSchema** (CC0) applied backwards | 26.50 in game; the others against their block data (the Bedrock game only runs its newest version) |
+| Java | every release 1.18 – 26.4 (33) | `blocks.json` and `registries.json` (items) of every release from **Mojang's own data generator** run on each official server jar (`tools/mapgen/build_java_targets.py` → `src/translate/data/java-targets.nbt`) | 26.3 in game (26.4: open, `docs/testing.md`); the others against their block data |
+| Bedrock | every release 1.18.30 – 26.70 (39) | each version's block palette from **BedrockBlockPaletteArchive** (CC0), every state upgraded with Bridger's own upgrader to get an exact map pinned → target (`build_bedrock_targets.py`, `bridger_targetgen` → `bedrock-targets.nbt`); item renames from **BedrockItemUpgradeSchema** (CC0) applied backwards | 26.50 in game (26.70: open, `docs/testing.md`); the others against their block data (the Bedrock game only runs its newest version) |
 
-Checks built into the data: every state of every archived Bedrock palette resolves (0 unresolved), and the 26.50
-target reproduces the pinned palette exactly (0 missing, 0 respelled).
+Checks built into the data: every state of every archived Bedrock palette resolves except the four of
+26.60's `disc_press`, a block 26.70 removed (0 unresolved in the others), and the 26.70 target reproduces the pinned
+palette exactly (0 missing, 0 respelled).
 
 **Blocks.** A state is written as the target spells it (renamed blocks such as `short_grass` → `grass` before
 1.20.3, `iron_chain` → `chain` before 1.21.9; Bedrock respellings such as `red_wool` → `wool[color=red]` before
 1.19.70). Properties the target lacks are dropped and properties it has take its default; that is reported as lossy
 unless the dropped value was the default. On Bedrock, a missing state of a block the target has becomes the same
-block's closest state (e.g. fence connections and the stairs' corner shape, which 26.50 started saving and older
-versions compute; those are not reported).
+block's closest state (e.g. fence connections and the stairs' corner shape, which 26.50 started saving, the
+connections of redstone wire, fire and chorus plants (26.60), locked repeaters and the bottom of scaffolding (26.70);
+older versions compute these, so they are not reported).
 
 **Blocks newer than the target** (the maintainer's choice, 2026-10-16), always reported:
 
@@ -74,7 +76,8 @@ versions compute; those are not reported).
   target has, from a reviewed table (`substitute_once` in `translate/targets.cpp`): e.g. cherry and pale oak →
   birch, mangrove → jungle, mud bricks → bricks, tuff bricks → stone bricks, crafter → dropper, chiseled bookshelf →
   bookshelf, copper bulb → redstone lamp; a few with no sensible stand-in (hanging signs, petals, leaf litter, heavy
-  core) become air. Up to four steps are followed (e.g. a 26.x block → a 1.21 block → a 1.20 block). Block entities
+  core, icicles, ice crystals) become air. The ice, snow and calcite blocks of 26.4 become packed ice, snow blocks,
+  quartz or diorite. Up to four steps are followed (e.g. a 26.x block → a 1.21 block → a 1.20 block). Block entities
   follow where the stand-in has the same kind (crafter → dropper, copper chest → chest, sculk shrieker → sculk
   sensor); others are removed with the block. Only a block with no entry becomes the fallback block.
 
@@ -94,7 +97,8 @@ switched on).
 
 **Biomes** newer than the target become the closest older one, reported: deep dark → dripstone caves and mangrove
 swamp → swamp (before Java 1.19 / Bedrock 1.19.0), cherry grove → meadow (before 1.20 / 1.20.0), pale garden →
-dark forest (before Java 1.21.4 / Bedrock 1.21.50).
+dark forest (before Java 1.21.4 / Bedrock 1.21.50), dappled forest → forest (before Java 26.3 / Bedrock 26.40), ice
+caves → dripstone caves (before Java 26.4 / Bedrock 26.70).
 
 **Block entities.** Java: item components in their 1.20.5 – 1.21.4 shapes for those releases (enchantments inside
 `levels`, `dyed_color` as `{rgb}`, names, lore and book pages as JSON; components that did not exist yet are reported),
@@ -118,6 +122,9 @@ that world's game and refuses another target.
 
 ## Watch list
 
-- Bedrock **26.60** is planned for 2026-10-27, Java **26.4** for Q4 2026.
-- **Decision (maintainer, 2026-10-11): stay on Bedrock 26.52** (and Java 26.3) for v1. Moving the pin is a
-  compatibility change and needs the maintainer's approval (see `AGENTS.md`).
+- **Decision (maintainer, 2026-12-11): move to the newest releases**, Java 26.4 and Bedrock 26.70 (v1 stayed on 26.3 and
+  26.52). Moving the pin is a compatibility change and needs the maintainer's approval (see `AGENTS.md`).
+- The Geyser mappings (branch `feature/26.4`) were generated from Java 26.4-pre-2; that version's block report is
+  identical to the release's.
+- Not translated yet, because no source gives the Bedrock id: the potions `freezing` and `long_freezing` (26.4). They
+  are reported as lost.

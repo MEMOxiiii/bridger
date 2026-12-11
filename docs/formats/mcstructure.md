@@ -1,7 +1,7 @@
 # Bedrock structure file (`.mcstructure`)
 
 Editions/versions covered: `format_version` 1, as written by Bedrock structure blocks. Written for the pinned
-Bedrock 26.50 palette; read with the same palette. Code: `src/formats/bedrock/mcstructure.cpp`.
+Bedrock 26.70 palette; read with the same palette. Code: `src/formats/bedrock/mcstructure.cpp`.
 
 ## Container
 
@@ -32,8 +32,11 @@ Block index order is **z fastest, then y, then x**: `index = (x * sizeY + y) * s
 ## Reading
 
 Block entity positions are dropped (the block's index gives its position); `pairx`/`pairz`, which the game saves in
-world coordinates like `x/y/z`, are made structure-local by subtracting `structure_world_origin`. Palette entries are matched against the pinned palette; unknown entries become air and each distinct name is
-reported. Structure-void positions are read as air and counted. More than two layers: the extra layers are
+world coordinates like `x/y/z`, are made structure-local by subtracting `structure_world_origin`. Palette entries are matched against the pinned palette.
+An entry is tried as it is, then upgraded (`bedrock-world.md`, "Old worlds (reading)"); an entry with `val` is read as an
+old numeric one only when it has no `states`, because files made outside the game can carry both. If no state fits, a
+block Bridger knows becomes **its closest state**, reported as a lossy block; only a block it does not know becomes air
+(or the fallback), reported as an unmapped block with its name, block count and first positions. Structure-void positions are read as air and counted. More than two layers: the extra layers are
 ignored with a warning.
 
 ## Limits we enforce on input

@@ -17,7 +17,7 @@ env:
   VCPKG_DOWNLOADS: ${{ github.workspace }}/vcpkg-downloads
   VCPKG_DISABLE_METRICS: "1"
   # Pinned in tools/mapgen/fetch_sources.py; their data is compiled into the mapping blob.
-  GEYSER_COMMIT: "50a464d7db132ca5943b608a2110c158bf09702a"
+  GEYSER_COMMIT: "2f9088c2c962b17ac7dbbbe81b6f8cda3e257f4b"
   MCDATA_COMMIT: "dd01127457231e7da629d645b3c6738068018eb0"
 
 jobs:

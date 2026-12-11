@@ -38,6 +38,7 @@ struct BedrockColumn {
     // column-local positions (pairx/pairz too).
     Structure column;
     std::map<std::string, u64> unknown_blocks; // palette entries not in the pinned palette (read as air)
+    std::map<std::string, u64> approximate_blocks; // palette entries read as the closest state of their block
     std::vector<std::string> warnings;
 };
 

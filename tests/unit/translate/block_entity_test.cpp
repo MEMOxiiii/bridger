@@ -100,6 +100,21 @@ TEST_CASE("Unopened loot chests keep their loot table", "[translate][blockentiti
     CHECK(sand.root().find("LootTable").as_string() == "loot_tables/archaeology/desert_pyramid.json");
 }
 
+TEST_CASE("Signs keep their plain lines beside formatted ones", "[translate][blockentities]") {
+    const Out out = convert_be("minecraft:sign", "minecraft:oak_sign[rotation=0,waterlogged=false]", [](NbtWriter& w) {
+        w.begin_compound("front_text");
+        w.begin_list("messages", TagType::Compound, 4); // a mixed list: the game wraps the plain strings
+        w.begin_compound(); w.write_string("", "Welcome"); w.end_compound();
+        w.begin_compound(); w.write_string("text", "to"); w.write_string("color", "red"); w.end_compound();
+        w.begin_compound(); w.write_string("", "Bridger"); w.end_compound();
+        w.begin_compound(); w.write_string("", ""); w.end_compound();
+        w.end_list();
+        w.end_compound();
+    });
+    CHECK(out.root().find("FrontText").entries().find("Text").as_string() == "Welcome\nto\nBridger");
+    CHECK(out.reported("sign text formatting dropped"));
+}
+
 TEST_CASE("Brewing stands, bookshelves and crafters keep their items", "[translate][blockentities]") {
     const Out brew = convert_be("minecraft:brewing_stand",
                                "minecraft:brewing_stand[has_bottle_0=true,has_bottle_1=false,has_bottle_2=false]", [](NbtWriter& w) {

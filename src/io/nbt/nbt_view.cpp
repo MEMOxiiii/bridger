@@ -318,6 +318,12 @@ NbtCompoundView NbtView::entries() const noexcept {
     return NbtCompoundView(&kEmptyCompound, endian_);
 }
 
+NbtView NbtView::unwrapped() const noexcept {
+    if (type_ != TagType::Compound || *payload_ == 0 || detail::load<u16>(payload_ + 1, endian_) != 0) return *this;
+    const NbtView value(static_cast<TagType>(*payload_), payload_ + 3, endian_);
+    return *detail::skip_payload(value.type_, value.payload_, endian_) == 0 ? value : *this; // a wrapper has one entry
+}
+
 std::span<const u8> NbtView::payload_bytes() const noexcept {
     if (payload_ == nullptr) return {};
     const u8* end = detail::skip_payload(type_, payload_, endian_);

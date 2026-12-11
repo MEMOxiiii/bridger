@@ -19,10 +19,10 @@ struct LevelDatOptions {
     i64 random_seed = 0;
     i32 game_type = 1; // creative: converted builds are for exploring
     i32 generator = 2; // 2 flat (new worlds for structures), 1 infinite (converted Java worlds)
-    // Pinned Bedrock version 26.50 (docs/versions.md); sources in bedrock-world.md.
+    // Pinned Bedrock version 26.70 (docs/versions.md); sources in bedrock-world.md.
     i32 storage_version = 10;
-    i32 network_version = 2192;
-    std::array<i32, 5> version{1, 26, 50, 0, 0};
+    i32 network_version = 2259;
+    std::array<i32, 5> version{1, 26, 70, 0, 0};
 };
 
 [[nodiscard]] std::vector<u8> encode_level_dat(const LevelDatOptions& options);

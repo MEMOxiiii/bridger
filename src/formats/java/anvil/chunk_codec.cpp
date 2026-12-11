@@ -169,7 +169,7 @@ Result<JavaChunk> decode_old_chunk(NbtCompoundView level, i32 data_version, std:
             for (const NbtView e : pal.items()) {
                 if (palette.size() >= kSectionVolume) return make_error(ErrorCode::Malformed, swhere + "palette too large");
                 if (!e.is(TagType::Compound)) return make_error(ErrorCode::Malformed, swhere + "palette entry is not a compound");
-                BRIDGER_TRY(BlockState st, detail::state_from_compound(e.entries()));
+                BRIDGER_TRY(BlockState st, detail::palette_state(e));
                 palette.push_back(blocks->intern(detail::upgraded(std::move(st), data_version)));
             }
             if (palette.empty()) continue;
@@ -277,16 +277,6 @@ Result<JavaChunk> decode_old_chunk(NbtCompoundView level, i32 data_version, std:
     return out;
 }
 
-Result<BlockState> palette_state(NbtView entry) {
-    // Compound {Name, Properties} / {id, properties}; plain strings are accepted for robustness.
-    if (const auto s = entry.as_string()) {
-        BRIDGER_TRY(std::string id, detail::utf8(*s));
-        if (id.find(':') == std::string::npos) id = "minecraft:" + id;
-        return BlockState(std::move(id), {});
-    }
-    if (!entry.is(TagType::Compound)) return make_error(ErrorCode::Malformed, "block palette entry is not a compound");
-    return detail::state_from_compound(entry.entries());
-}
 
 } // namespace
 
@@ -304,7 +294,15 @@ Result<JavaChunk> decode_chunk(std::span<const u8> nbt, std::shared_ptr<BlockSta
     const auto x = root.find("xPos").as_int(), z = root.find("zPos").as_int();
     if (!x || !z) return make_error(ErrorCode::Malformed, "chunk: missing xPos/zPos");
     out.pos = {*x, *z};
-    if (const auto s = root.find("Status").as_string()) out.full = (*s == "minecraft:full" || *s == "full");
+    // 26.4 renamed "Status" to "status". Opening an older world in 26.4 sets finished chunks back to the "noise_biomes"
+    // step to compute per-block biomes, with "retrogen" naming the status they had: their blocks are complete.
+    const bool block_biomes = out.data_version >= kBlockBiomesDataVersion;
+    const auto is_full = [](std::optional<std::string_view> s) { return s && (*s == "minecraft:full" || *s == "full"); };
+    const auto new_status = root.find("status").as_string();
+    out.full = is_full(new_status ? new_status : root.find("Status").as_string());
+    if (const NbtCompoundView retrogen = root.find("retrogen").entries();
+        block_biomes && is_full(retrogen.find("target_status").as_string()) && retrogen.find("has_below_zero_retrogen").as_byte().value_or(0) == 0)
+        out.full = true;
 
     const NbtView sections = root.find("sections", TagType::List);
     const auto y_pos = root.find("yPos").as_int();
@@ -331,7 +329,7 @@ Result<JavaChunk> decode_chunk(std::span<const u8> nbt, std::shared_ptr<BlockSta
     Structure& col = out.column;
 
     std::array<u32, kSectionVolume> idx{};
-    std::array<u32, 64> bidx{};
+    std::array<u32, kSectionVolume> bidx{};
     std::vector<StateId> palette;
     std::vector<BiomeId> bpalette;
     for (const NbtView sec_view : sections.items()) {
@@ -346,7 +344,7 @@ Result<JavaChunk> decode_chunk(std::span<const u8> nbt, std::shared_ptr<BlockSta
             palette.clear();
             for (const NbtView e : c.find("palette").items()) {
                 if (palette.size() >= kSectionVolume) return make_error(ErrorCode::Malformed, where + "palette too large");
-                BRIDGER_TRY(BlockState st, palette_state(e));
+                BRIDGER_TRY(BlockState st, detail::palette_state(e));
                 palette.push_back(blocks->intern(detail::upgraded(std::move(st), out.data_version)));
             }
             if (palette.empty()) return make_error(ErrorCode::Malformed, where + "empty block palette");
@@ -364,11 +362,17 @@ Result<JavaChunk> decode_chunk(std::span<const u8> nbt, std::shared_ptr<BlockSta
             }
         }
 
-        if (const NbtView bm = sec.find("biomes", TagType::Compound)) {
+        // Per 4x4x4 cell, or from 26.4 per block; 26.4 chunks whose per-block biomes are not computed yet have only the
+        // cells ("noise_biomes").
+        NbtView bm = sec.find("biomes", TagType::Compound);
+        const bool per_block = block_biomes && bm;
+        if (block_biomes && !bm) bm = sec.find("noise_biomes", TagType::Compound);
+        if (bm) {
             const NbtCompoundView c = bm.entries();
+            const usize cell_count = per_block ? kSectionVolume : 64;
             bpalette.clear();
             for (const NbtView e : c.find("palette").items()) {
-                if (bpalette.size() >= 64) return make_error(ErrorCode::Malformed, where + "biome palette too large");
+                if (bpalette.size() >= cell_count) return make_error(ErrorCode::Malformed, where + "biome palette too large");
                 const auto s = e.is(TagType::Compound) ? e.entries().find("Name").as_string() : e.as_string();
                 if (!s) return make_error(ErrorCode::Malformed, where + "biome palette entry is not a string");
                 BRIDGER_TRY(std::string name, detail::utf8(*s));
@@ -379,11 +383,11 @@ Result<JavaChunk> decode_chunk(std::span<const u8> nbt, std::shared_ptr<BlockSta
                 section.ensure_biomes(bpalette[0]).fill(bpalette[0]);
             } else if (bpalette.size() > 1) {
                 const auto data = c.find("data").as_long_array();
-                if (!data || !unpack(*data, bits_for(bpalette.size()), 64, bidx.data()))
+                if (!data || !unpack(*data, bits_for(bpalette.size()), cell_count, bidx.data()))
                     return make_error(ErrorCode::Malformed, where + "biome data missing or too short");
                 for (u32 i = 0; i < kSectionVolume; ++i) {
                     const u32 bx = (i & 15) >> 2, bz = ((i >> 4) & 15) >> 2, by = (i >> 8) >> 2;
-                    const u32 b = bidx[by * 16 + bz * 4 + bx];
+                    const u32 b = bidx[per_block ? i : by * 16 + bz * 4 + bx];
                     if (b >= bpalette.size()) return make_error(ErrorCode::Malformed, where + "biome index outside the palette");
                     idx[i] = bpalette[b];
                 }

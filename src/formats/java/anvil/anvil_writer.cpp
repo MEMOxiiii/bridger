@@ -1,6 +1,7 @@
 // Java world writer. Formats and sources: docs/formats/anvil.md ("Writing").
 
 #include <bridger/formats/java/anvil/anvil_writer.hpp>
+#include <bridger/formats/java/anvil/chunk_codec.hpp>
 #include <bridger/io/compression.hpp>
 #include <bridger/io/endian.hpp>
 #include <bridger/io/nbt/mutf8.hpp>
@@ -55,7 +56,9 @@ Result<std::vector<u8>> encode_chunk(const Structure& col, ChunkPos pos, i32 min
     w.write_int("xPos", pos.x);
     w.write_int("yPos", min_y >> 4);
     w.write_int("zPos", pos.z);
-    w.write_string("Status", "minecraft:full");
+    // 26.4 renamed "Status" and stores biomes per block (docs/formats/anvil.md, "Java 26.4").
+    const bool block_biomes = data_version >= kBlockBiomesDataVersion;
+    w.write_string(block_biomes ? "status" : "Status", "minecraft:full");
     w.write_long("LastUpdate", 0);
     w.write_long("InhabitedTime", 0);
     w.write_byte("isLightOn", 0); // the game computes light for chunks without it
@@ -98,25 +101,34 @@ Result<std::vector<u8>> encode_chunk(const Structure& col, ChunkPos pos, i32 min
         if (palette.size() > 1) w.write_long_array("data", pack(idx, std::max<u32>(4, bits_for(palette.size()))));
         w.end_compound();
 
-        // biomes: 4x4x4 cells (the biome at each cell's lowest corner), palette of names.
-        std::array<u32, 64> cells{};
-        std::vector<u32> bpal;
-        for (u32 c = 0; c < 64; ++c) {
-            const i32 bx = static_cast<i32>(c & 3) * 4, bz = static_cast<i32>((c >> 2) & 3) * 4, by = static_cast<i32>(c >> 4) * 4;
-            const u32 b = sec.biome(bx, by, bz).value_or(plains);
-            auto it = std::find(bpal.begin(), bpal.end(), b);
-            if (it == bpal.end()) {
-                bpal.push_back(b);
-                it = bpal.end() - 1;
+        // Biomes: a palette of names + packed indices (from 1 bit), per 4x4x4 cell (the biome at its lowest corner)
+        // or, from 26.4, per block.
+        const auto write_biomes = [&](std::string_view key, std::span<u32> cells) { // cells: biome ids, replaced by palette indices
+            std::vector<u32> bpal;
+            for (u32& cell : cells) {
+                auto it = std::find(bpal.begin(), bpal.end(), cell);
+                if (it == bpal.end()) {
+                    bpal.push_back(cell);
+                    it = bpal.end() - 1;
+                }
+                cell = static_cast<u32>(it - bpal.begin());
             }
-            cells[c] = static_cast<u32>(it - bpal.begin());
+            w.begin_compound(key);
+            w.begin_list("palette", TagType::String, bpal.size());
+            for (const u32 b : bpal) w.write_string({}, io::nbt::utf8_to_mutf8(biome_names.name(b)).value_or(""));
+            w.end_list();
+            if (bpal.size() > 1) w.write_long_array("data", pack(cells, bits_for(bpal.size())));
+            w.end_compound();
+        };
+        std::array<u32, 64> cells{};
+        for (u32 c = 0; c < 64; ++c)
+            cells[c] = sec.biome(static_cast<i32>(c & 3) * 4, static_cast<i32>(c >> 4) * 4, static_cast<i32>((c >> 2) & 3) * 4).value_or(plains);
+        write_biomes(block_biomes ? "noise_biomes" : "biomes", cells);
+        if (block_biomes) {
+            if (const PaletteLayer* layer = sec.biome_layer()) layer->copy_to(ids);
+            else ids.fill(plains);
+            write_biomes("biomes", ids);
         }
-        w.begin_compound("biomes");
-        w.begin_list("palette", TagType::String, bpal.size());
-        for (const u32 b : bpal) w.write_string({}, io::nbt::utf8_to_mutf8(biome_names.name(b)).value_or(""));
-        w.end_list();
-        if (bpal.size() > 1) w.write_long_array("data", pack(cells, bits_for(bpal.size())));
-        w.end_compound();
         w.end_compound();
     }
     w.end_list();

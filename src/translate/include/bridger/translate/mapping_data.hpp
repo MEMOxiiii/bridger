@@ -108,6 +108,11 @@ public:
     [[nodiscard]] std::optional<BedrockStateIndex> find_bedrock(std::string_view name,
                                                                std::span<const BedrockProperty> props) const;
 
+    // The state of block `name` that shares the most properties with `props` (the first of equals); nullopt if the
+    // palette has no such block. For states the pinned palette lacks: callers report it as lossy.
+    [[nodiscard]] std::optional<BedrockStateIndex> nearest_bedrock(std::string_view name,
+                                                                  std::span<const BedrockProperty> props) const;
+
     [[nodiscard]] std::optional<ItemMapping> find_item(std::string_view java_item) const;
     [[nodiscard]] std::optional<i32> find_biome(std::string_view java_biome) const;
 

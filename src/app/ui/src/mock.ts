@@ -3,10 +3,10 @@
 import type { Doc, Incoming, Outgoing, Settings, TargetVersion } from './bridge'
 import { setConvert, setState } from './store'
 
-const javaVersions: TargetVersion[] = ['26.3', '26.2', '26.1.2', '26.1', '1.21.11', '1.21.10', '1.21.4', '1.21.1', '1.20.6', '1.20.4', '1.20.1', '1.19.4', '1.18.2'].map(
+const javaVersions: TargetVersion[] = ['26.4', '26.3', '26.2', '26.1.2', '26.1', '1.21.11', '1.21.10', '1.21.4', '1.21.1', '1.20.6', '1.20.4', '1.20.1', '1.19.4', '1.18.2'].map(
   (name, i) => ({ name, checked: i === 0 || name === '1.20.1' ? 'game' : 'data' }),
 )
-const bedrockVersions: TargetVersion[] = ['26.50', '26.40', '26.30', '1.21.130', '1.21.100', '1.21.50', '1.21.0', '1.20.80', '1.20.0', '1.19.80', '1.18.30'].map((name, i) => ({
+const bedrockVersions: TargetVersion[] = ['26.70', '26.60', '26.50', '26.40', '26.30', '1.21.130', '1.21.100', '1.21.50', '1.21.0', '1.20.80', '1.20.0', '1.19.80', '1.18.30'].map((name, i) => ({
   name,
   checked: i === 0 ? 'game' : 'data',
 }))
@@ -52,7 +52,7 @@ export function handle(m: Outgoing, dispatch: (m: Incoming) => void) {
         type: 'hello',
         version: '0.4.0-dev',
         gpu: 'Browser preview',
-        assets: { ok: true, jar: '%APPDATA%\\.minecraft\\versions\\26.3\\26.3.jar', error: '', java_version: '26.3', bedrock_version: '26.52' },
+        assets: { ok: true, jar: '%APPDATA%\\.minecraft\\versions\\26.4\\26.4.jar', error: '', java_version: '26.4', bedrock_version: '26.70' },
         settings,
       })
       setInterval(() => dispatch({ type: 'stats', fps: 144, frame_ms: 0.6, sections: 84, quads: 52344, gpu_mb: 18.4 }), 500)

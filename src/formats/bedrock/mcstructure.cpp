@@ -5,7 +5,6 @@
 #include <bridger/io/nbt/nbt_writer.hpp>
 
 #include <algorithm>
-#include <set>
 #include <string>
 #include <unordered_map>
 
@@ -130,17 +129,19 @@ Result<McStructureFile> read_mcstructure(std::span<const u8> bytes, std::shared_
     const NbtCompoundView st = root.find("structure").entries();
     const NbtCompoundView def = st.find("palette").entries().find("default").entries();
 
-    // Palette -> Bedrock state ids (unknown entries become air and are reported).
+    // Palette -> Bedrock state ids (unknown entries become air; blocks using them are counted below).
     std::vector<u32> palette;
-    std::set<std::string> unknown_names;
+    std::vector<PaletteIssue*> issues; // per palette entry; null: resolved exactly (map nodes never move)
     for (const NbtView entry : def.find("block_palette").items()) {
         out.block_version = std::max(out.block_version, entry.entries().find("version").as_int().value_or(0));
-        const auto id = lookup(entry.entries());
-        if (!id) {
-            const auto name = entry.entries().find("name").as_string();
-            unknown_names.insert(std::string(name.value_or("?")));
+        const auto state = lookup(entry.entries());
+        PaletteIssue* issue = nullptr;
+        if (!state || state->approximate) {
+            const std::string name(entry.entries().find("name").as_string().value_or("?"));
+            issue = &(state ? out.approximate_blocks : out.unknown_blocks)[name];
         }
-        palette.push_back(id.value_or(air_state));
+        issues.push_back(issue);
+        palette.push_back(state ? state->id : air_state);
     }
 
     BRIDGER_TRY(out.structure, Structure::create(std::move(blocks), std::move(biomes), extent,
@@ -168,6 +169,10 @@ Result<McStructureFile> read_mcstructure(std::span<const u8> bytes, std::shared_
                     }
                     if (static_cast<usize>(v) >= palette.size()) return bad("block index outside the palette");
                     const u32 state = palette[static_cast<usize>(v)];
+                    if (PaletteIssue* issue = issues[static_cast<usize>(v)]) {
+                        ++issue->count;
+                        if (issue->examples.size() < PaletteIssue::kMaxExamples) issue->examples.push_back(p);
+                    }
                     if (layer_no == 0) {
                         s.set_block(p, state);
                     } else if (state != air_state) {
@@ -179,8 +184,9 @@ Result<McStructureFile> read_mcstructure(std::span<const u8> bytes, std::shared_
         ++layer_no;
     }
     if (voids > 0) out.warnings.push_back(std::to_string(voids) + " structure-void positions were read as air");
-    for (const auto& name : unknown_names)
-        out.warnings.push_back("Bedrock block " + name + " is not in the pinned palette and was read as air");
+    // Entries no block uses lose nothing.
+    for (auto* blocks_of : {&out.unknown_blocks, &out.approximate_blocks})
+        std::erase_if(*blocks_of, [](const auto& kv) { return kv.second.count == 0; });
 
     for (const io::nbt::NbtEntry& e : def.find("block_position_data").entries()) {
         const std::string key(e.name);

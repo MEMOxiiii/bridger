@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds src/translate/data/bedrock-entities.nbt: how Bedrock 26.50 describes the state of each mob in a saved actor's
+"""Builds src/translate/data/bedrock-entities.nbt: how Bedrock 26.70 describes the state of each mob in a saved actor's
 `definitions` list (docs/formats/bedrock-world.md, "Mobs").
 
 Bedrock saves, next to an actor's plain tags (Variant, Color, IsBaby, ...), the component groups its behavior file added
@@ -11,7 +11,7 @@ outcome it records the groups in the order they were added and the state they gi
 colors, skin, baby, tamed, saddled, chested, sheared) and how likely that outcome is. Bridger picks the outcome matching
 the mob it converts.
 
-Source: Mojang/bedrock-samples (behavior_pack/entities/*.json), tag v1.26.50.4, pinned by commit and by one SHA-256
+Source: Mojang/bedrock-samples (behavior_pack/entities/*.json), tag v1.26.70.3, pinned by commit and by one SHA-256
 over all files. The files are only read here; nothing of them is committed except the derived table.
 
     python tools/mapgen/build_bedrock_entities.py [--check defs.json]
@@ -29,9 +29,9 @@ import sys
 import urllib.request
 from pathlib import Path
 
-TAG = "v1.26.50.4"
-COMMIT = "46ba6ea985fb5a92d79a9419198f10dda14c199d"  # Mojang/bedrock-samples, 2026-09-16
-FILES_SHA256 = "1530ec5953d8a57ef3822824d910bb6c38ea835c22dddb22b285d9e63c384065"  # over "name\0bytes" of each file, sorted
+TAG = "v1.26.70.3"
+COMMIT = "8f675ac1018d3c170a8cc1027421275c7867ad2b"  # Mojang/bedrock-samples, 2026-12-08
+FILES_SHA256 = "89d4cf6e562dda04011cb39b0269b539eba412221b65bdd910ea3b3bca307bbc"  # over "name\0bytes" of each file, sorted
 API = f"https://api.github.com/repos/Mojang/bedrock-samples/contents/behavior_pack/entities?ref={COMMIT}"
 RAW = f"https://raw.githubusercontent.com/Mojang/bedrock-samples/{COMMIT}/behavior_pack/entities/"
 HERE = Path(__file__).resolve().parent

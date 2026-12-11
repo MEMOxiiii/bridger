@@ -40,7 +40,7 @@ Result<StructureFile> read_structure_nbt(std::span<const u8> file_bytes, std::sh
     std::vector<StateId> palette;
     for (const NbtView entry : palette_view.items()) {
         if (palette.size() >= opt.max_palette_size) return make_error(ErrorCode::LimitExceeded, "structure nbt: palette too large");
-        BRIDGER_TRY(BlockState state, detail::state_from_compound(entry.entries()));
+        BRIDGER_TRY(BlockState state, detail::palette_state(entry));
         palette.push_back(blocks->intern(detail::upgraded(std::move(state), out.data_version.value_or(0))));
     }
 

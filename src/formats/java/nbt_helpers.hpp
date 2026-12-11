@@ -70,6 +70,19 @@ inline Result<BlockState> state_from_compound(io::nbt::NbtCompoundView c) {
     return BlockState(std::move(id), std::move(props));
 }
 
+// Any palette entry: a compound as above, a bare name (a block without properties, 26.3+), or that name wrapped because
+// the list also holds compounds (docs/formats/nbt.md, "Mixed lists").
+inline Result<BlockState> palette_state(io::nbt::NbtView entry) {
+    entry = entry.unwrapped();
+    if (const auto s = entry.as_string()) {
+        BRIDGER_TRY(std::string id, utf8(*s));
+        if (id.find(':') == std::string::npos) id = "minecraft:" + id;
+        return BlockState(std::move(id), {});
+    }
+    if (!entry.is(io::nbt::TagType::Compound)) return make_error(ErrorCode::Malformed, "palette entry is not a compound or a name");
+    return state_from_compound(entry.entries());
+}
+
 // Encodes the entries of `c` (minus `excluded`) as an unnamed big-endian root compound.
 inline Result<RawNbt> encode_compound(io::nbt::NbtCompoundView c, std::initializer_list<std::string_view> excluded = {}) {
     io::nbt::NbtWriter w(Endian::Big);

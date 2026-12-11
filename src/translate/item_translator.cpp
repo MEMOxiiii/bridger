@@ -149,7 +149,7 @@ bool contains(std::span<const std::string_view> list, std::string_view s) {
 std::string to_mutf8(const std::string& utf8) { return io::nbt::utf8_to_mutf8(utf8).value_or(utf8); }
 
 // A "filterable" Java string: either the value itself or {raw: value, filtered: ...} (1.20.5+).
-NbtView raw_of(NbtView v) { return v.is(TagType::Compound) ? v.entries().find("raw") : v; }
+NbtView raw_of(NbtView v) { v = v.unwrapped(); return v.is(TagType::Compound) ? v.entries().find("raw") : v; }
 
 // A Java item resolved to its Bedrock id; the data value may still change (potions, horns, ...).
 struct Resolved {
@@ -939,6 +939,7 @@ std::string json_text(std::string_view json, bool& lossy) {
 } // namespace
 
 std::string text_of(NbtView v, bool& lossy) {
+    v = v.unwrapped(); // a plain line among formatted ones
     if (const auto s = v.as_string()) {
         auto utf8 = io::nbt::mutf8_to_utf8(*s);
         const std::string text = utf8 ? *utf8 : std::string(*s);

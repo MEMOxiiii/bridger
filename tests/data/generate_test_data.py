@@ -331,7 +331,7 @@ def generate_schem():
 
 # --------------------------------------------------------------------------- in-game test structures
 # Fixed structures for the in-game checklist (docs/testing.md). Every state is a valid
-# Java 26.3 state (checked against Mojang's generated blocks report).
+# Java 26.4 state (checked against Mojang's generated blocks report).
 
 def v3_schem(size, blocks, block_entities=(), entities=()):
     """blocks: {(x,y,z): state}; unspecified positions are air."""
@@ -343,7 +343,7 @@ def v3_schem(size, blocks, block_entities=(), entities=()):
             palette[state] = len(palette)
         idx[index_of(x, y, z, w, l)] = palette[state]
     s = Compound({
-        "Version": Int(3), "DataVersion": Int(5023),
+        "Version": Int(3), "DataVersion": Int(5136),
         "Width": Short(w), "Height": Short(h), "Length": Short(l),
         "Metadata": Compound({"Name": String("Bridger in-game test"), "Author": String("bridger")}),
         "Blocks": Compound({
@@ -815,6 +815,61 @@ def generate_java_world():
                  {(0, 0): (2, nbt_bytes(end, "", "big"), False)})
 
 
+def generate_java_26_4_world():
+    """Java 26.4 chunks (docs/formats/anvil.md, "Java 26.4"): "status", biomes per block, 4x4x4 cells in noise_biomes."""
+    def new_chunk(cx, sections, status, retrogen=None):
+        c = anvil_chunk(cx, 0, sections)
+        c["DataVersion"] = Int(5136)
+        del c["Status"]
+        c["status"] = String(status)
+        if retrogen:
+            c["retrogen"] = retrogen
+        return c
+
+    def mixed_palette(section):
+        """What the game writes: names for blocks without properties, wrapped as {"": name} beside {id, properties}."""
+        pal = section["block_states"]["palette"]
+        section["block_states"]["palette"] = List[Compound]([e if "properties" in e else Compound({"": e["id"]}) for e in pal])
+        return section
+
+    def new_section(y, palette, biomes, cell_indices, block_indices=None):
+        s = anvil_section(y, palette, biomes=biomes, biome_indices=cell_indices)
+        s["noise_biomes"] = s.pop("biomes")
+        if block_indices:
+            s["biomes"] = Compound({"palette": List[String]([String(b) for b in biomes]),
+                                    "data": pack_anvil(block_indices, (len(biomes) - 1).bit_length())})
+        return s
+
+    world = ROOT / "javaworld" / "v26_4"
+    write_gzip(world / "level.dat", nbt_bytes(Compound({"Data": Compound({
+        "LevelName": String("Java 26.4"), "DataVersion": Int(5136),
+        "Version": Compound({"Name": String("26.4"), "Id": Int(5136)}),
+        "spawn": Compound({"dimension": String("minecraft:overworld"), "pos": IntArray([0, 64, 0])}),
+    })}), "", "big"))
+    biomes = ("minecraft:plains", "minecraft:ice_caves")
+    cells = [1 if (i % 4) >= 2 else 0 for i in range(64)]  # cells: ice_caves from x 8
+    blocks = [1 if (i % 16) >= 5 else 0 for i in range(4096)]  # blocks: ice_caves from x 5
+    done = String("minecraft:full")
+    log_idx = [0] * 4096
+    log_idx[(2 << 8) | (1 << 4) | 3] = 1  # (3, 18, 1): a log
+    log_idx[(2 << 8) | (1 << 4) | 4] = 2  # (4, 18, 1): stone
+    mixed = mixed_palette(anvil_section(1, ["minecraft:air", "minecraft:oak_log[axis=x]", "minecraft:stone"], log_idx,
+                                        biomes=("minecraft:plains",), spelling="id"))
+    chunks = {
+        # A chunk saved by 26.4.
+        0: new_chunk(0, [new_section(0, ["minecraft:brittle_ice"], biomes, cells, blocks), mixed], "minecraft:full"),
+        # A finished chunk of an older world that 26.4 opened: back to noise_biomes, blocks complete.
+        1: new_chunk(1, [new_section(0, ["minecraft:stone"], biomes, cells)], "minecraft:noise_biomes",
+                     Compound({"target_status": done, "has_below_zero_retrogen": Byte(0)})),
+        # The same, but its underground (1.18) was not generated yet; and a chunk that was never finished.
+        2: new_chunk(2, [new_section(0, ["minecraft:stone"], biomes, cells)], "minecraft:noise_biomes",
+                     Compound({"target_status": done, "has_below_zero_retrogen": Byte(1)})),
+        3: new_chunk(3, [new_section(0, ["minecraft:stone"], biomes, cells)], "minecraft:noise_biomes"),
+    }
+    write_region(world / "dimensions" / "minecraft" / "overworld" / "region" / "r.0.0.mca",
+                 {(x, 0): (2, nbt_bytes(c, "", "big"), False) for x, c in chunks.items()})
+
+
 
 def pack_spanning(indices, bits):
     """Anvil 1.13 - 20w16a packing: one run of bits-bit fields, spanning long boundaries, LSB first."""
@@ -987,5 +1042,6 @@ if __name__ == "__main__":
     generate_litematic()
     generate_legacy_schematic()
     generate_java_world()
+    generate_java_26_4_world()
     generate_old_java_worlds()
     print("test data written")

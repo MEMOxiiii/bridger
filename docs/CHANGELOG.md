@@ -5,6 +5,26 @@ versions follow the release plan in `docs/release.md`.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-11
+
+### Changed
+
+- The newest versions are now **Java 26.4** (DataVersion 5136) and **Bedrock 26.70**, with every block of both (the ice,
+  snow and calcite families, icicles, ice crystals), the ice caves biome and the frostbite. Java 26.4 stores chunks
+  differently (biomes per block, `status`): such worlds are read and written, and older worlds that 26.4 has opened are
+  read too. Bedrock 26.60 and 26.70 and Java 26.4 are new target versions.
+
+### Fixed
+
+- Worlds saved by the newest Java versions lost most of their chunks: a block palette that mixes blocks with and without
+  properties, as almost every chunk does, could not be read, and those chunks were skipped with a warning. Plain lines
+  among formatted ones on signs, in books and in item descriptions were lost for the same reason.
+- `.mcstructure` files with block entries the game would not write (a `val` next to `states`, an unknown property) lost
+  known blocks such as obsidian and ancient debris to air (#2). A block Bridger knows is now kept as its closest state.
+- Blocks of a `.mcstructure` or Bedrock world that Bridger does not know, or keeps only approximately, are now in the
+  conversion report with their count and positions; the report used to say that everything was converted exactly. `bridger
+  info` warns about them too.
+
 ### Added
 
 - Mobs convert in both directions when asked (`--entities all`; in the app: Advanced → Entities → Everything; the

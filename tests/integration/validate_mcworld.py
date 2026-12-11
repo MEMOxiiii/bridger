@@ -8,7 +8,7 @@ every palette entry is checked against the official Bedrock block palette
 (exact name, state value types and block version).
 
     python -m pip install nbtlib==2.0.4 amulet-leveldb==1.0.7
-    python tests/integration/validate_mcworld.py OUT.mcworld --palette tools/mapgen/sources/cache/block_palette.26_50.nbt \
+    python tests/integration/validate_mcworld.py OUT.mcworld --palette tools/mapgen/sources/cache/block_palette.26_70.nbt \
         [--report OUT.json]
 
 Exit code 0 = valid. Prints a summary.

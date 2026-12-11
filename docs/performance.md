@@ -295,3 +295,21 @@ is not a Linux vs. Windows comparison (different compiler, a VM).
 | `BM_McStructureRead` / `Write` | 46.2 ms / 63.5 ms |
 | `BM_LegacySchematicRead` | 33.0 ms |
 | `BM_DecodeVarint32/1048576/5000` / `BM_LoadBigEndianU64` | 279 M items/s / 22.9 GiB/s |
+
+### Java 26.4 and Bedrock 26.70 (2026-12-11, Machine A, `msvc-release`, medians of 3)
+
+Java 26.4 stores a biome per block beside the 4 x 4 x 4 cells, so each written section holds 4096 biome indices more.
+`bridger_bench_anvil` (its chunk has two biomes):
+
+| Benchmark | Result |
+|---|---|
+| `BM_ChunkEncode/5023` (the layout before 26.4) | 0.335 ms = 3.03 k chunks/s |
+| `BM_ChunkEncode/5136` (26.4) | 0.896 ms = 1.11 k chunks/s |
+| `BM_ChunkDecode` | 0.632 ms = 1.59 k chunks/s |
+| `BM_ChunkDecodeTranslateWrite` | 1.57 ms = 637 chunks/s |
+| `BM_TranslateStructure` / `BM_TranslateToJava` | 22.2 ms / 45.6 ms |
+| `BM_SchemToMcworld` | 221 ms |
+| `BM_McStructureRead` | 20.5 ms |
+
+Every benchmark re-run is faster than its baseline above, which was measured under noisier conditions; no speed-up is
+claimed.

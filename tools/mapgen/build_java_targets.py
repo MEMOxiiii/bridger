@@ -31,7 +31,7 @@ HERE = Path(__file__).resolve().parent
 CACHE = HERE / "sources" / "cache" / "java-targets"
 OUT = HERE.parents[1] / "src" / "translate" / "data" / "java-targets.nbt"
 MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
-FIRST, LAST = "1.18", "26.3"
+FIRST, LAST = "1.18", "26.4"
 ALLOWED_HOSTS = ("https://piston-meta.mojang.com/", "https://piston-data.mojang.com/", "https://launcher.mojang.com/")
 
 

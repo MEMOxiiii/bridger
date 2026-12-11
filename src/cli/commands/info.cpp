@@ -162,6 +162,9 @@ int info_mcstructure(const std::string& name, std::span<const u8> bytes) {
     line("World origin:", std::format("{}, {}, {}", file->world_origin[0], file->world_origin[1], file->world_origin[2]));
     line("Non-air blocks:", std::to_string(count_non_air(s, air)));
     line("Layer 2:", std::format("{} liquid blocks", liquids));
+    for (const auto& [block, issue] : file->unknown_blocks) log::warn("Bedrock block {} is unknown and reads as air ({} blocks)", block, issue.count);
+    for (const auto& [block, issue] : file->approximate_blocks)
+        log::warn("Bedrock block {} has an unknown state and reads as its closest one ({} blocks)", block, issue.count);
     line("Block entities:", std::to_string(s.block_entities.size()));
     line("Entities:", std::to_string(s.entities.size()));
     for (const auto& w : file->warnings) log::warn("{}", w);

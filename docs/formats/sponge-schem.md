@@ -87,7 +87,7 @@ Read and shown by `bridger info`, not used for conversion:
 ## Writing (version 3)
 
 Code: `src/formats/java/java_writers.cpp`. `{"": {Schematic: {...}}}`, gzip-compressed [3]: `Version` 3,
-`DataVersion` (the pinned 5023 for translated content; a Java source keeps its own), `Width/Height/Length`
+`DataVersion` (the pinned 5136 for translated content; a Java source keeps its own), `Width/Height/Length`
 (at most 65535, else `LimitExceeded`), `Offset`, `Metadata {Name, Author, Date}`, `Blocks {Palette, Data,
 BlockEntities [{Pos, Id, Data}]}`, `Biomes {Palette, Data}` (per block, when the structure has biomes) and an
 empty `Entities` list. Palette indices start at 0 in order of first use. The file is re-read with Bridger's reader

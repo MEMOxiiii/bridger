@@ -11,7 +11,7 @@
   <a href="https://github.com/MEMOxiiii/bridger/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/MEMOxiiii/bridger"></a>
   <a href="https://github.com/MEMOxiiii/bridger/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MEMOxiiii/bridger/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20x64-2457ff">
-  <img alt="Minecraft" src="https://img.shields.io/badge/Java%2026.3%20%E2%87%84%20Bedrock%2026.52-6cf0c6">
+  <img alt="Minecraft" src="https://img.shields.io/badge/Java%2026.4%20%E2%87%84%20Bedrock%2026.70-6cf0c6">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MPL--2.0-lightgrey"></a>
 </p>
 
@@ -65,7 +65,7 @@ Open, or run `xattr -dr com.apple.quarantine Bridger.app bridger`.
    position) and where to save. Progress can be cancelled; nothing is written then. The report links every
    approximation to its blocks in 3D.
 
-The 3D preview uses the textures of your own Minecraft Java 26.3 installation (`.minecraft/versions/26.3/26.3.jar`
+The 3D preview uses the textures of your own Minecraft Java 26.4 installation (`.minecraft/versions/26.4/26.4.jar`
 in the launcher's folder: `%APPDATA%` on Windows, your home folder on Linux, `~/Library/Application Support/minecraft`
 on macOS; or a client jar you choose in Settings) plus any resource packs you
 add. Without Minecraft Java, the app offers to download that file (about 40 MB) from Mojang's official servers, only
@@ -107,22 +107,23 @@ pass `--clip` or `--shift-to-fit` ([docs/safety.md](docs/safety.md)).
 | `.schematic` (MCEdit legacy) | Java | ✓ | — |
 | `.litematic` | Java | ✓ | ✓ |
 | Structure `.nbt` | Java | ✓ | ✓ |
-| Java world (all three dimensions; reads Beta 1.3 – 26.3, writes 1.18 – 26.3) | Java | ✓ | ✓ |
+| Java world (all three dimensions; reads Beta 1.3 – 26.4, writes 1.18 – 26.4) | Java | ✓ | ✓ |
 | `.mcstructure` | Bedrock | ✓ | ✓ |
-| `.mcworld` or world folder (all three dimensions; reads Pocket Edition 0.9 – 26.52, writes 1.18.30 – 26.50) | Bedrock | ✓ | ✓ |
+| `.mcworld` or world folder (all three dimensions; reads Pocket Edition 0.9 – 26.70, writes 1.18.30 – 26.70) | Bedrock | ✓ | ✓ |
 | `.mcworld` (place into a copy of an existing world) | Bedrock | — | ✓ |
 
 ✓ means golden tests, a fuzz target, a benchmark and a recorded in-game check all pass. The pinned versions are
-**Java Edition 26.3** and **Bedrock Edition 26.52** ([docs/versions.md](docs/versions.md)).
+**Java Edition 26.4** and **Bedrock Edition 26.70** ([docs/versions.md](docs/versions.md)); the last recorded in-game check
+was on 26.3 and 26.52 ([docs/testing.md](docs/testing.md)).
 
 - **Reads** worlds and structures saved by older versions and upgrades their blocks and biomes: Java worlds back to
   Beta 1.3 (McRegion, numeric ids, every palette layout) and Bedrock worlds back to Pocket Edition 0.9
   ([anvil.md](docs/formats/anvil.md#old-worlds), [bedrock-world.md](docs/formats/bedrock-world.md#old-worlds-reading)).
   The convert page shows which version saved the file.
-- **Writes** for any Java release from 1.18 to 26.3 and any Bedrock version from 1.18.30 to 26.50
+- **Writes** for any Java release from 1.18 to 26.4 and any Bedrock version from 1.18.30 to 26.70
   (`--target-version`, or the "Game version" list in the app); what an older version cannot hold is reported
-  ([target versions](docs/versions.md#target-versions-what-a-conversion-writes)). The newest versions are checked in
-  the game; the older ones against their exact block data.
+  ([target versions](docs/versions.md#target-versions-what-a-conversion-writes)). Every target is checked
+  against its exact block data.
 - **Updates itself** (desktop app): once a day it looks for a new release on GitHub, asks before downloading, and
   installs it only after checking its SHA-256 ([docs/app/updates.md](docs/app/updates.md); Settings turns it off).
 - **Converts within an edition** too: a `.mcworld` to an older or newer `.mcworld`, a Java world to a Java world for
